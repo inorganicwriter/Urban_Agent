@@ -1,0 +1,8 @@
+{
+  "control_type": "non_event_reference",
+  "full_analysis_window_within_od_coverage": true,
+  "gravity_od_fallback": false,
+  "city_mean_precipitation_mm_48h": 0.0,
+  "holiday_overlaps": [],
+  "physical_impacts_status": "not_applicable_non_event_reference"
+}

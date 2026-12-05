@@ -1,0 +1,14 @@
+{
+  "records_file": "reliable_news_event_records.csv",
+  "sha256": "b1434d4d7b866c3386cc5486b25cf35835c0c26ab56a7ab33915e8adc102d43a",
+  "data_kind": "reliable_news_structured_event_evidence",
+  "provenance_status": "media_reported_with_named_official_sources",
+  "events": ["BJ_20240423_RAIN_HINDCAST", "BJ_20240519_RAIN_HINDCAST", "BJ_20240607_RAIN_HINDCAST", "BJ_20240621_RAIN_HINDCAST", "BJ_20240629_RAIN_HINDCAST", "BJ_20240724_RAIN_HINDCAST", "BJ_20240809_RAIN_HINDCAST", "BJ_20240826_RAIN_HINDCAST"],
+  "record_types": ["rainfall_summary", "drainage_operation", "impact", "recovery", "rescue", "emergency_response", "transport_disruption", "forecast"],
+  "limitations": [
+    "新闻报道可提供真实事件证据，但不等于完整政府原始台账。",
+    "单点积水和救援记录不能推断为区级最大值或全区总量。",
+    "集团泵站运行范围不等于北京市全行政范围。",
+    "2024年7–8月事件超出当前top30k OD覆盖期，不能据此直接运行完整移动性验证。"
+  ]
+}

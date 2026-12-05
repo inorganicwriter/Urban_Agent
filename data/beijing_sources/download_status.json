@@ -1,0 +1,33 @@
+{
+  "weather": {
+    "status": "completed",
+    "detail": null,
+    "updated_at": "2026-10-27T19:16:32Z"
+  },
+  "worldpop": {
+    "status": "completed",
+    "detail": null,
+    "updated_at": "2026-10-27T19:14:06Z"
+  },
+  "osm_pbf": {
+    "status": "completed",
+    "detail": null,
+    "updated_at": "2026-10-27T19:16:32Z"
+  },
+  "dem": {
+    "status": "completed",
+    "detail": null,
+    "updated_at": "2026-10-27T19:16:32Z"
+  },
+  "outer_osm": {
+    "status": "completed",
+    "detail": {
+      "poi_elements": 9266,
+      "road_elements": 56891,
+      "zero_poi_districts": [],
+      "zero_road_districts": [],
+      "snapshot": "2026-10-26T21:24:46Z"
+    },
+    "updated_at": "2026-10-27T21:56:04Z"
+  }
+}

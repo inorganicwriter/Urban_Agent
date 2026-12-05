@@ -1,0 +1,410 @@
+{
+  "event_id": "BJ_20240621_RAIN_HINDCAST",
+  "query_date": "2024-06-20T00:00:00Z",
+  "source": "OpenStreetMap via Overpass API historical queries",
+  "license": "ODbL-1.0",
+  "retrieved_at": "2026-11-12T15:37:46.215895+00:00",
+  "road_status": "complete_16_districts",
+  "poi_status": "complete_16_districts",
+  "roads": {
+    "110101": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110101.json",
+      "sha256": "d1c39cf2e0a143e61992fcc53b75b1d1be4cdb102b02d2f5118ab12f6878b887",
+      "element_count": 14467
+    },
+    "110102": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110102.json",
+      "sha256": "3efeaac12117f5a57cb531c1838a9fa7f68438ef13dda7d6e0536e1cbcdb423e",
+      "element_count": 15025
+    },
+    "110105": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110105.json",
+      "sha256": "7412168b211364d7766d1672a6ed572d5f673e7e8b8dead47b1c59bbe28ceb02",
+      "element_count": 48056
+    },
+    "110106": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110106.json",
+      "sha256": "869bdd90c8e1351aaf73100fee871ac7f75a5b7779ef58f937537ed676e39bfe",
+      "element_count": 34806
+    },
+    "110107": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110107.json",
+      "sha256": "9cb9d446bde48341a235218232aac02b6c393bcf3e81c68ebf6559d64c547d33",
+      "element_count": 11687
+    },
+    "110108": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110108.json",
+      "sha256": "4f874085ce1f3ba8e994778bfd57f49b12bdc1335d092bf40b349f298a8dd913",
+      "element_count": 53711
+    },
+    "110109": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110109.json",
+      "sha256": "bff762c0e93f1379a392554551024728d6ac9a2ce915b3bdc11733f2385bf4a6",
+      "element_count": 39004,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110109_tile_0_0.json",
+          "sha256": "8bf88e50f0fe79aac1d3895ac0f520c0036279bc19a2fe4daba7cb26ca9d0750"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110109_tile_0_1.json",
+          "sha256": "a7eae8fae2b187301e6c84f6c2902be0f8456d7c9ebd4a5d310b535d39d94a47"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110109_tile_1_0.json",
+          "sha256": "ed8f6b15f56fc3a5583cbd194fbd9f489fc06fad6011447311b27123ae39e301"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110109_tile_1_1.json",
+          "sha256": "5371a1406a1f6d531f95411adc38ed407adbce4e72fac240a6271c671bd1d171"
+        }
+      ]
+    },
+    "110111": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110111.json",
+      "sha256": "9567650ef209a4d61de9f41cfb285901466d0f090f4d7f67e4146be1b17df369",
+      "element_count": 54505
+    },
+    "110112": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110112.json",
+      "sha256": "7b4b35284feb06b1b4dd88f9de98936eaed97b60e66fb64a20a3d79ba29d00a0",
+      "element_count": 29219,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110112_tile_0_0.json",
+          "sha256": "bb120090701a3b6feeb13325c6eb6770ff9565974d8865259d4ce845c4e97d72"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110112_tile_0_1.json",
+          "sha256": "efc93976e944fbcd3e3a4a39019a3390dd7adff4e885a502e3a2877591ab3687"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110112_tile_1_0.json",
+          "sha256": "2044416a4cb5da7f75b22ff791fd0ee0dcd6ec37c34157c85aa889667a99ea49"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110112_tile_1_1.json",
+          "sha256": "e053bac2895819c585079afb51ea9591bf1c94a22518752f04c9c5c67609b235"
+        }
+      ]
+    },
+    "110113": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110113.json",
+      "sha256": "93979394f9e736c778b2913b9f66cd025d765ef499234952a9f14e2bde9ba0fc",
+      "element_count": 15929
+    },
+    "110114": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110114.json",
+      "sha256": "c6a00621d86e2dcd2ba85ded2ac9bc2029a4799a48e5fde9884d147f8bcd8272",
+      "element_count": 43108
+    },
+    "110115": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110115.json",
+      "sha256": "f6bfa1e094137472eb821999daa89b1f25ee514393f522db20e37343151f1d91",
+      "element_count": 35813
+    },
+    "110116": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110116.json",
+      "sha256": "842899cd85a5687057a924165632fc77b1647d7f313afb42d7a6b355ea571141",
+      "element_count": 16610
+    },
+    "110117": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110117.json",
+      "sha256": "89174fcbc460d72f05485ccf1c95f10ef380722c02da6b610383aa86447629dc",
+      "element_count": 7541,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110117_tile_0_0.json",
+          "sha256": "9715e0db450377c9735967ee283103c6d39fd65d1a4bc1fefc147c0946fb23a7"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110117_tile_0_1.json",
+          "sha256": "34781dfcf939ce32cd5cf08ff7efca1cdd2f1f75e6441b6c66b82c5232a35a4d"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110117_tile_1_0.json",
+          "sha256": "eb4977890fcab41d89bc66bc58c321085020568bcb3024ce44bce46a2fed3389"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_roads_110117_tile_1_1.json",
+          "sha256": "e61af4616ec20ea7757556e9e026f16d9ec75d9fde9d4a238cc908f8300d4fba"
+        }
+      ]
+    },
+    "110118": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110118.json",
+      "sha256": "39eb11a1efc49c4186544481027d8260144459a9011c7e99f564af93593a19e5",
+      "element_count": 16430
+    },
+    "110119": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_roads_110119.json",
+      "sha256": "98b9f2e6e5d166ce93e48fce1b43609abdb2a3437981a6c0f01bc556eb622675",
+      "element_count": 20579
+    }
+  },
+  "pois": {
+    "110101": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110101.json",
+      "sha256": "86123a381b99b31c46ad2b8ff3694febc4f6d8274aca56eb75377acfcb5b2865",
+      "element_count": 9418,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110101_tile_0_0.json",
+          "sha256": "41175a979453f660ef00c3cb6f64ce94ab7cfda0e4615097e25ff015eb929f45"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110101_tile_0_1.json",
+          "sha256": "e37adb7372acb55751b72649bc5d3be5d3f48b8d463f31a5d63d14c08b8821d9"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110101_tile_1_0.json",
+          "sha256": "f526e481becdecb05fab9c38fc0f23382952de1c78a8a9bcc35a70bdf0fffda9"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110101_tile_1_1.json",
+          "sha256": "5968b15c39cb884195f405c851b0c0fad27163a88888c6957c913f6130475e75"
+        }
+      ]
+    },
+    "110102": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110102.json",
+      "sha256": "7430b586dbe911536bc677ced7d093af088303a2669c3e5ec42709253bb7d0b7",
+      "element_count": 8374
+    },
+    "110105": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110105.json",
+      "sha256": "3183de752bac5411fe13b7083f8f16513bcc4367a3cd4343a44f7fdc18364934",
+      "element_count": 25984,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110105_tile_0_0.json",
+          "sha256": "ff9620a64b6906cc924529b16b3b4a251c2f538e7c2059b258e36c3f4c23a79e"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110105_tile_0_1.json",
+          "sha256": "e2092c51082b5bdc4d87822c50c62e2b8e42ed9d288e30af7526e07db53dcd67"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110105_tile_1_0.json",
+          "sha256": "9f176984dc2f40fb91f56f80fff79b896d5a1d1a54558a86c33742a8bc6c71cb"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110105_tile_1_1.json",
+          "sha256": "2a6f3df8b3930d1dbbd44328947582d7039b018651177fadc6613a7fd444b4e8"
+        }
+      ]
+    },
+    "110106": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110106.json",
+      "sha256": "ecb7d08ef356667a5266ac5a6c378a5bc36f094eda3aa79aac8ddd4a834d886c",
+      "element_count": 12482,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110106_tile_0_0.json",
+          "sha256": "1bc13bbc54b7fc58695aab55b5bc29eec252be3c66364fcb6ee4c3308bd67783"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110106_tile_0_1.json",
+          "sha256": "aac8786a757c59a33368f350985b641d146db1394fe2133ed08159dccf9cb0c1"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110106_tile_1_0.json",
+          "sha256": "bf9f0dc87cd277b1917a61c0257ac0953a70bcb004f0e6b4b741b0093766231f"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110106_tile_1_1.json",
+          "sha256": "de654d0c45d9c28b4a1328beba2aff0814d7c9533557d49d4c5373b618acdab0"
+        }
+      ]
+    },
+    "110107": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110107.json",
+      "sha256": "da55239f59a151330c56ef78794b79301323777c70db14de836d50fe60a387f6",
+      "element_count": 4113
+    },
+    "110108": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110108.json",
+      "sha256": "b1c414c2ae87f01babbaf8dd330746f797853617a8db74597bd31bf31dddac7e",
+      "element_count": 22248,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110108_tile_0_0.json",
+          "sha256": "c75fc4c497de02d8f3ee62f6ddb5c8a3af9b01b3cc5e3db625a49fc8db7cdf8e"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110108_tile_0_1.json",
+          "sha256": "46f92f9904bc4342f44927a61ed01da09c9e46f0ece293d7b9e6250fd40c4e33"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110108_tile_1_0.json",
+          "sha256": "0e90316b6a55de5eac5332e1dd78b47e9cb0be9b877fb3c7a6deb96ea40a4e7b"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110108_tile_1_1.json",
+          "sha256": "453f939ac00119bfa3d30b50a434cc598f07b8b40d5673431e63e1c1e3eeb4af"
+        }
+      ]
+    },
+    "110109": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110109.json",
+      "sha256": "04086d9fc29687101c7a1249c7060ee4079a793bc12424c1b757c6508e82e960",
+      "element_count": 5301
+    },
+    "110111": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110111.json",
+      "sha256": "e9f24b96bce7f6e40f9f378e709f1521e8cef931f4f7c3c9c3a8093d62cec93d",
+      "element_count": 10295
+    },
+    "110112": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110112.json",
+      "sha256": "155bbe26444fc50d1fcb7c9fe461c0c2b023f35608afba49f44a29fafcf34788",
+      "element_count": 7477
+    },
+    "110113": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110113.json",
+      "sha256": "2d00a677ee9b9ed0417a5d1e67cc226a4b85bea7700cb018b45bf40fc0f5b8e3",
+      "element_count": 5389
+    },
+    "110114": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110114.json",
+      "sha256": "d10edfc6b27bdbacb790ab3717291812944f5a8ae6af2037bf8b37caae96ce61",
+      "element_count": 10427
+    },
+    "110115": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110115.json",
+      "sha256": "053dcea993bb84df88ae7e4138f40d211ccb304637b78e56c2e206a2db6bfbe4",
+      "element_count": 6582,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110115_tile_0_0.json",
+          "sha256": "6723e5410614d4aaab86991fc6085c411a18563059888bc8e55f905758412067"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110115_tile_0_1.json",
+          "sha256": "337a455f12e54012b8f2edf3614e65f7ca68a8c77a376224f0a8facd037c01e1"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110115_tile_1_0.json",
+          "sha256": "7c8e65372ae4fd68412520e587d156efcb43afb215b8165440aee2ff1bddbf76"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110115_tile_1_1.json",
+          "sha256": "3883404c0dfbe7f1b17f0bed8b8b91596b1ceef05450cc1fe18fe3559fd6268e"
+        }
+      ]
+    },
+    "110116": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110116.json",
+      "sha256": "3103c77a84e18c64e085da1d030a9279a1b1b2e3efd271b750c0e09e3f745952",
+      "element_count": 6598
+    },
+    "110117": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110117.json",
+      "sha256": "7385b46bad70ac4b7915f5b69da2fa9b4f245a2151df6fa42ee9d83d7774a577",
+      "element_count": 733,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110117_tile_0_0.json",
+          "sha256": "293184626216398803ae36888edf6c913233ed17143ec0460c5a9c504854eb40"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110117_tile_0_1.json",
+          "sha256": "96813e3336789aeed1ed44e69d803cb2abf3ba8ecb9004fbbd08f25a885d7416"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110117_tile_1_0.json",
+          "sha256": "a55ac6876ed81bbee63da7eae111614ee7c7bd690fd1bee62f834afd729160c3"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110117_tile_1_1.json",
+          "sha256": "c5530c72d56b1e0643b05efee3527e86e74a4f84858bd4b5b9999d5348200399"
+        }
+      ]
+    },
+    "110118": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110118.json",
+      "sha256": "47898f3f7ad8fc5f6a2a267b8d47f647db09a1daefb6403ba6339bfc6757c1bf",
+      "element_count": 2571,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110118_tile_0_0.json",
+          "sha256": "5c3fffba49cdb1b3f00ac033b4e5b10c5a0449981b967236031f4c3c486e104c"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110118_tile_0_1.json",
+          "sha256": "9d4dbc398fc40051ed9826799c528c9a5239656ff32e4c53e3fd418217a98f04"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110118_tile_1_0.json",
+          "sha256": "80bfb2bab85d8367b8b724589a459b550ed875c5e16ddbb36dad409b71376dd6"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110118_tile_1_1.json",
+          "sha256": "238e03f52f732351211726834ff24b0f7d1aa68d7f206653d9030f57f5a6d70c"
+        }
+      ]
+    },
+    "110119": {
+      "status": "complete",
+      "file": "historical\\BJ_20240621\\osm_poi_110119.json",
+      "sha256": "37ba01aa73f78b607309ae776559f78dc7553eb7340c22b6a62fcb97fc03d0f4",
+      "element_count": 5228,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110119_tile_0_0.json",
+          "sha256": "0ec46db2e43bf408d0356478c3302748e5898b3fe24a0d1a2b811b29ea12af0c"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110119_tile_0_1.json",
+          "sha256": "327347f0755f77d218af99a69105e5aa56cd82b04bf32ba765588d5c1b0afdf3"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110119_tile_1_0.json",
+          "sha256": "6ea0b4da49fb4e2d35bdb702dc898bd72cf1fd415ec5c60016f23d45b2624bd0"
+        },
+        {
+          "file": "historical\\BJ_20240621\\osm_poi_110119_tile_1_1.json",
+          "sha256": "9bc73e6ba92102e26e1e82f04a29109d537e81d75fa2cc73bf51753985b17764"
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "按区界外扩0.01度下载，跨区使用前必须按type和id去重",
+    "当前仅注册2024-06-21事件，不代表其他事件历史快照已补齐",
+    "尚未替代主分析中的当前OSM上下文"
+  ],
+  "road_total_elements": 456490,
+  "poi_total_elements": 143220
+}

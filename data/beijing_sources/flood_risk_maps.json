@@ -1,0 +1,281 @@
+{
+  "data_kind": "modeled_and_historical_flood_risk_background",
+  "provenance_status": "official_maps_not_event_impacts_or_drainage_capacity",
+  "retrieved_at": "2026-11-11T07:51:48.617272+00:00",
+  "sources": [
+    {
+      "id": "urban_2022",
+      "url": "http://swj.beijing.gov.cn/swdt/tzgg/202207/t20220707_2766190.html",
+      "local_file": "raw/official/flood_risk_map_urban_20220707.html",
+      "sha256": "d1709475373a83ab53b33a46a1e3b962252944a978fab7e437558980d360b50b"
+    },
+    {
+      "id": "suburban_2024",
+      "url": "https://swj.beijing.gov.cn/swdt/tzgg/202406/t20240627_3730100.html",
+      "local_file": "raw/official/flood_risk_map_suburban_20240627.html",
+      "sha256": "7fd39c3fd871b62d9c96a50ee1066b21be2f1234f981a0bab6d44c0d25e31b0c"
+    }
+  ],
+  "coverage": "2022中心城区、城市副中心及回天地区；2024郊区11份区级附件（含经开区）",
+  "raw_attachments": [
+    {
+      "path": "raw\\flood_risk_maps\\P020220707610032992287.png",
+      "bytes": 18660628,
+      "sha256": "f76fa4dc9ef54e3cfcb9f5e13a77966e574eba280d86999dcd36e9ed6f4b4f8a"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020220707610035704400.png",
+      "bytes": 21542889,
+      "sha256": "d00af712158486ec1e7b79622d039ae60f22def2d77a27ffa41107eb2dbea4d0"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020220707610037484291.png",
+      "bytes": 23015899,
+      "sha256": "5061c304f9d9da92ab9d7a3fc768be4ba687515685f10eb2a63d72a59b5bdf52"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393830153053.rar",
+      "bytes": 23566514,
+      "sha256": "43f0ae065708717b14b4c6dddb10707cea2924abe0a2929ad499e3e3a439c24b"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393836270455.rar",
+      "bytes": 39797449,
+      "sha256": "9bb7bb7b8b13f37bb67e6cfbc2f4c1ae08ceddd2af2ff8c39d5d9160cae508c0"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393839144763.rar",
+      "bytes": 43873117,
+      "sha256": "c8fd0e968f1fbe0e6635947d1734cff46e6a2275b14d0af93acba27e77360bf2"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393847229520.rar",
+      "bytes": 30760376,
+      "sha256": "da69c250f8694d11992ed4f87c3396a7959bc17b254c61fb08ebf762f5bc835a"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393851722372.rar",
+      "bytes": 11068629,
+      "sha256": "627466b454d4d7f8227e9743f30d764a4bb29b9c543a7967ccb6f618b8f0361c"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393852703923.rar",
+      "bytes": 65086764,
+      "sha256": "ea57554b9e2195f67b31374bf73b5afe7073ad7d3d3c25e7aee43d179eb17165"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393861426461.rar",
+      "bytes": 15041582,
+      "sha256": "0d88e9a198e3729e09d5d63b283f637aeea30d63a897c16a7e7989fad15566d2"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393862637279.rar",
+      "bytes": 40571749,
+      "sha256": "490654e152f58d4f30fdee5d64826f681e9d78e58a7e64ad1d805c74d25d0dd4"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393869876388.rar",
+      "bytes": 69456018,
+      "sha256": "20a849b9f62d27b5c0bfe18c33b7eeb9f2c27ed2663a222251084b53fb3f7d8b"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393879125256.rar",
+      "bytes": 16164526,
+      "sha256": "a3be0be16c6e03b6527b5b1b842681d1ec1cf92626a29c046a27ef70bc3efb81"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\P020240627393880447203.rar",
+      "bytes": 12940690,
+      "sha256": "c64f060b525d64409a6752f87244526d92a859a39685509e32c99be35fa7f057"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\W020220707610030653705.png",
+      "bytes": 352687,
+      "sha256": "9d7f687df88ff8128e12bb8b2853cd027f7e49baf88206a248c74c2b87917ce0"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\W020220707610031619091.png",
+      "bytes": 416613,
+      "sha256": "e831c50cd933effd66421381354410f7655510816714f67d06415f7290b65476"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\W020220707610031713926.png",
+      "bytes": 348460,
+      "sha256": "4129c8ff75f24648bed7b4fc1815c5524ffdfe59023748d01ab4c5e95c1e8f61"
+    }
+  ],
+  "extracted_tif_count": 33,
+  "extracted_tifs": [
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\01门头沟区\\01门头沟区典型历史积水内涝点位分布图.tif",
+      "bytes": 92791888,
+      "sha256": "efd2d4d3d366c1bd04c2191d91f8f3d02868ac17c6ef895834073fc56a56e1a9"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\01门头沟区\\02门头沟区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 92791888,
+      "sha256": "27151db1a7e698db45697506f3e5055c7d31f712b2b9c1516c6a363cf43795e5"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\01门头沟区\\03门头沟区积水内涝风险分布图.tif",
+      "bytes": 92791888,
+      "sha256": "f952a4d5fba0b2f976d50148a6a1e95d100b6b0e1a52d9e521851144edb6fea9"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\02房山区\\01房山区典型历史积水内涝点位分布图.tif",
+      "bytes": 115232408,
+      "sha256": "88f28e27503353638c0be9b71148b164425c1c67d44ffe12a901f37b6aa6b7a0"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\02房山区\\02房山区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 92791888,
+      "sha256": "5e02f26daff48a7989251c645ef59fdf5ad7c97b17e446f99cbdf5f7ba30ff5a"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\02房山区\\03房山区积水内涝风险分布图.tif",
+      "bytes": 102854064,
+      "sha256": "2c625772c941157926165bd7e407b31866e54855a25caa0be5f47ce4bf30acc2"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\03通州区\\01通州区典型历史积水内涝点位分布图.tif",
+      "bytes": 113093336,
+      "sha256": "fb3df8931c30ce839799dd1873b6ddd56c0066767428baf695c5ec746eaf34ef"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\03通州区\\02通州区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 113144132,
+      "sha256": "e070f530e52491f0c299088d7e91a9886e9a75f31fd54fdaee5b7bf1fcadf73a"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\03通州区\\03通州区积水内涝风险分布图.tif",
+      "bytes": 92817528,
+      "sha256": "e5f1fa610d6292094d7336b4cf5b9ceeacbfe2214b5ce33d027307a094b16a7b"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\04顺义区\\01顺义区典型历史积水内涝点位分布图.tif",
+      "bytes": 114306560,
+      "sha256": "7d47506b0215aa638faa02075cb9ca6d90336b089e5966a9a7dd3bc3353ddaef"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\04顺义区\\02顺义区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 111148212,
+      "sha256": "f818ddd99627c7cc0b079098209f402d1fc6a56c6132d1a5b1901ac2bb9ba226"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\04顺义区\\03顺义区积水内涝风险分布图.tif",
+      "bytes": 107758416,
+      "sha256": "bd5c83cbcdbe5d27719ec604724c4f80bfe1e55c865bdd0e11970f1536a9bdf4"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\05大兴区\\01大兴区典型历史积水内涝点位分布图.tif",
+      "bytes": 208773620,
+      "sha256": "44620d4013c8230946c5d7ad375ca7a462640f43bb26877402ab4f3f42723e4b"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\05大兴区\\02大兴区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 208773620,
+      "sha256": "778287e5d5d21381822f55e44989e508a8744e7cde7cfa7fd6458b73b58b106a"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\05大兴区\\03大兴区积水内涝风险分布图.tif",
+      "bytes": 208773620,
+      "sha256": "7dafc555dfb467021fdbe9ff95a8fa2757215797437bb3b341351ad2415a8f35"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\06昌平区\\01 昌平区典型历史积水内涝点位分布图.tif",
+      "bytes": 114564820,
+      "sha256": "fc6aae9fcc2a642418d4c3393fae5003acaa828dfb0ed30efea9344548cd484c"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\06昌平区\\02 昌平区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 113469688,
+      "sha256": "83b201380444d7fe4de10deee4539d7cb251e70500091077a1306cbf533815f4"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\06昌平区\\03 昌平区积水内涝风险分布图.tif",
+      "bytes": 242805676,
+      "sha256": "429342fa11a66ffeb3b83b2542b760eda33428217a8a32d565619d734a040033"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\07平谷区\\01平谷区典型历史积水内涝点位分布图.tif",
+      "bytes": 208773620,
+      "sha256": "a2dcd28a0a71744e2df3936dc83fd4e6b4aa3932251a1205dbe14931c52727f9"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\07平谷区\\02平谷区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 208773620,
+      "sha256": "3574677d0253f77ac32141387b9c919aebc442f62520b957a9ca69d1426f1674"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\07平谷区\\03平谷区积水内涝风险分布图.tif",
+      "bytes": 100747552,
+      "sha256": "26081c08ef9daa6bcaeebb6c2be33a276846621411848192b7f94af34349588d"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\08怀柔区\\01怀柔区典型历史积水内涝点位分布图.tif",
+      "bytes": 109495040,
+      "sha256": "eb15feb72d889d44f46d62e78755959ad5306a003cb4bb70d27bf2929bee2b96"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\08怀柔区\\02怀柔区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 109060088,
+      "sha256": "febc0d3f50005c397582564708840e4b5a6e9326ac98f9d3eecd387b3f5a0308"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\08怀柔区\\03怀柔区积水内涝风险分布图.tif",
+      "bytes": 12355216,
+      "sha256": "fbe903bc1b2af4e0a31b0e170ae28d6b475a5bed4b9417d8f1cee87cd9bb0da1"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\09密云区\\01密云区典型历史积水内涝点位分布图.tif",
+      "bytes": 118106400,
+      "sha256": "7fe3371fa1ac7a77f6d752fbb005ca4990ec09df4d64e08a41f05af77fb1393e"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\09密云区\\02密云区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 116564988,
+      "sha256": "b54a70c958cbf227f69f09a42ef1253fa94adeedcc45690c901b39d84bc72570"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\09密云区\\03密云区积水内涝风险分布图.tif",
+      "bytes": 106392796,
+      "sha256": "86cf1f98f49c9294923d1ab3a36a3c17b4c047a3d6181d4e660682fcffd051d2"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\10延庆区\\01延庆区典型历史积水内涝点位分布图.tif",
+      "bytes": 208773620,
+      "sha256": "9a904db49bd5bfd90631d3d3f65e5a0356858c3ead6227567b7f3b211ca360d1"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\10延庆区\\02延庆区下凹式立交桥和铁路涵洞分布图.tif",
+      "bytes": 208773620,
+      "sha256": "41973465aa13b33c99675ef0000c12494c18c2df5243df6faf43b81184132638"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\10延庆区\\03延庆区积水内涝风险分布图.tif",
+      "bytes": 208773620,
+      "sha256": "0ddce2fe325f16bc88a102f17d0b4ffbb7ae13342dea700e4b14cefcbf6c8f80"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\11北京经济技术开发区\\01经济技术开发区典型历史积水内涝点位分布图.tif",
+      "bytes": 104751512,
+      "sha256": "c47137f6f1ddacd7805d3d7274359e4aa3071b88bdaf72b4bd8a71f77a2caf33"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\11北京经济技术开发区\\02经济技术开发区下凹式立交桥分布图.tif",
+      "bytes": 92791888,
+      "sha256": "1d074ddd7be8fb80b416308adfa7e2c81735309066531232179ceed4533b0297"
+    },
+    {
+      "path": "raw\\flood_risk_maps\\extracted\\11北京经济技术开发区\\03经济技术开发区积水内涝风险分布图.tif",
+      "bytes": 92791888,
+      "sha256": "b930ce19ff9558d114f8db5600e114e54362e4eea60c92cb56fb8ff9a0482ead"
+    }
+  ],
+  "limitations": [
+    "地图为风险背景和历史点位，不是2024年单次事件实测灾情",
+    "图像未进行坐标配准，不得直接转换为精确点坐标",
+    "风险分区、面积及点位需人工复核后方可结构化",
+    "不提供管网或泵站实测排水能力"
+  ]
+}

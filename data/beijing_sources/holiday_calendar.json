@@ -1,0 +1,74 @@
+{
+  "source": "State Council annual holiday arrangements (for confounder screening)",
+  "data_kind": "official_calendar",
+  "periods": [
+    {
+      "name": "2023 National Day and Mid-Autumn Festival",
+      "start": "2023-09-29",
+      "end": "2023-10-06"
+    },
+    {
+      "name": "2024 New Year's Day",
+      "start": "2023-12-30",
+      "end": "2024-01-01"
+    },
+    {
+      "name": "2024 Spring Festival",
+      "start": "2024-02-10",
+      "end": "2024-02-17"
+    },
+    {
+      "name": "2024 Qingming Festival",
+      "start": "2024-04-04",
+      "end": "2024-04-06"
+    },
+    {
+      "name": "2024 Labour Day",
+      "start": "2024-05-01",
+      "end": "2024-05-05"
+    },
+    {
+      "name": "2024 Dragon Boat Festival",
+      "start": "2024-06-08",
+      "end": "2024-06-10"
+    }
+  ],
+  "notes": "Calendar is used only as a confounder flag, not to infer disaster impacts. Event-specific adjusted workdays and large activities require separate review. adjusted_workdays are weekend dates worked in exchange for holidays (confirmed in data: 2024-02-04/02-18/04-07 at 34-45M persons vs ~20M on ordinary Saturdays); hour-of-week baselines must not treat them as weekends.",
+  "adjusted_workdays": [
+    {
+      "date": "2023-10-07",
+      "weekday": "Sat",
+      "for": "2023 National Day and Mid-Autumn Festival"
+    },
+    {
+      "date": "2023-10-08",
+      "weekday": "Sun",
+      "for": "2023 National Day and Mid-Autumn Festival"
+    },
+    {
+      "date": "2024-02-04",
+      "weekday": "Sun",
+      "for": "2024 Spring Festival"
+    },
+    {
+      "date": "2024-02-18",
+      "weekday": "Sun",
+      "for": "2024 Spring Festival"
+    },
+    {
+      "date": "2024-04-07",
+      "weekday": "Sun",
+      "for": "2024 Qingming Festival"
+    },
+    {
+      "date": "2024-04-28",
+      "weekday": "Sun",
+      "for": "2024 Labour Day"
+    },
+    {
+      "date": "2024-05-11",
+      "weekday": "Sat",
+      "for": "2024 Labour Day"
+    }
+  ]
+}

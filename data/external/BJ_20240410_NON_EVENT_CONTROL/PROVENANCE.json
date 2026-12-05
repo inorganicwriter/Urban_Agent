@@ -1,0 +1,39 @@
+{
+  "event_id": "BJ_20240410_NON_EVENT_CONTROL",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "is_verified_observed": true,
+  "source_name": "Internal Gaode aggregates + Open-Meteo historical weather",
+  "source_url": "https://archive-api.open-meteo.com/v1/archive",
+  "dataset_id": "BJ-GAODE-GRID500-20230901-20240711",
+  "license": "Internal research use only; redistribution prohibited; Open-Meteo CC BY 4.0",
+  "retrieved_at": "2026-11-17T18:37:54.126398+00:00",
+  "aggregation_method": "Stream 15-minute HDF5 rows; require hourly mean active-grid ratio >=80% and each timestep >=50% without imputation; sum four interval counts to hourly values; aggregate grids and OD pairs to 16 districts using district-boundary area-intersection weights with nearest-centroid fallback for 28 boundary-edge grids.",
+  "raw_file_checksums": {
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110101.json": "c3c88f98d5626c9946bc09ba26ac6e45bdb933885b41d3c84d7c9401741c80f5",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110102.json": "88b87831ce1eaac6e2d18529d83e347f1b58867924f1e2badff3c9030becd8bb",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110105.json": "dfa423e841aadbff46d3c16ade0563dd775dbbd1cd16f5f581054afa385363b6",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110106.json": "3d24a19b6d4237bf0496e09db3162ceb3dfea4a3c0654640e71bb61c3c9c721a",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110107.json": "4f16508d52888b136bc599d822ab42e28cb520ab09e0ee10820dcecf66569772",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110108.json": "fa995252f24fda2bd18219aecdc8452dd00c2ce0b3d0381d0244debe2a599ddf",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110109.json": "668b18d8b91bbceddf3f409111f66947cfd7776bbcc64298a79bc2103a3f6606",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110111.json": "b77f44ae98c8b50026dba5224cf798663e31935688acbd9636ced4b4297893f8",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110112.json": "9758b79c8d6964d9af53cbdf5e0e2b48322232ec6f646a0739db0fabee0c076f",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110113.json": "aa33f73209301420f6e2053d569f74a75879841113932f3607c40d37b73cad08",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110114.json": "3c9c554551d2250262de71a5e5e3ba780a138ffc65acc5d44020323ff67660bf",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110115.json": "b75927c1e403e1e147c7c3789a39160af2c2ffad5319bd5412ed93e57c0d4f3c",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110116.json": "1854f74d50d88b68eb1a0afc828e0f375b255b09a3757d1b46dc0dbe60dfcc18",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110117.json": "6b48081b52ef59d43207e58515490d42cb181d2fde72f636c880cfea51b49f65",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110118.json": "5cc71f3c2c1ecc6fdc7caef155030ba1c0d78e2c04c16794836f131e712d0653",
+    "weather_hourly_BJ_20240410_NON_EVENT_CONTROL_110119.json": "552c803e378adc7697f2c58db4ed20622f00c2bb8c57680d93c9f624e2db999f",
+    "inflow.h5": "2129e63d9a58b6f8f091625c33d865c1ee76c7761f617e2d7a803e07d8e9d609",
+    "od.h5": "6c9507a10df6312724e973443d74539a286a7c66b3e30618003801733bda5245"
+  },
+  "checksums": {
+    "event.json": "41e298d9b05659ee613b36a9478247527542dc3e042e5bf27d4b460c7ade507b",
+    "zones.csv": "72fb96d1002de887c185dc8f9a59db758e77796d25402e777f1b0ec0b0842716",
+    "activity.csv": "0c503060c2924cd20f4f9fae66194a3188c8e716256297cb35c24f9573977f68",
+    "od.csv": "8336273bd1844953191c087fbd3e102837cbbba2e5270ff4293fd747b03a5352",
+    "weather.csv": "ae2344bfe8d54efae09e62bd48ca7ae0449c2b7fd5646f3a5c09d7fe97dc7a3c"
+  }
+}

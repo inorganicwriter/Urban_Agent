@@ -1,0 +1,79 @@
+{
+  "event_id": "BJ_20240621_RAIN_HINDCAST",
+  "city_name": "Beijing",
+  "hazard_type": "rainstorm",
+  "start_time": "2024-06-21T11:00:00+08:00",
+  "end_time": "2024-06-22T05:00:00+08:00",
+  "forecast_available_time": "2026-11-14T12:50:47.663963+00:00",
+  "lead_time_hours": 12,
+  "duration_hours": 18,
+  "total_hours": 234,
+  "event_start_hour": 168,
+  "peak_intensity": 0.1,
+  "hazard_intensity_source": "derived_from_open_meteo_hourly_precipitation_mm_divided_by_20_clipped",
+  "hazard_distribution": {
+    "BJ_DONGCHENG": 0.1,
+    "BJ_XICHENG": 0.13,
+    "BJ_CHAOYANG": 0.1,
+    "BJ_FENGTAI": 0.1,
+    "BJ_SHIJINGSHAN": 0.135,
+    "BJ_HAIDIAN": 0.495,
+    "BJ_MENTOUGOU": 0.1,
+    "BJ_FANGSHAN": 0.1,
+    "BJ_TONGZHOU": 0.1,
+    "BJ_SHUNYI": 0.1,
+    "BJ_CHANGPING": 0.11000000000000001,
+    "BJ_DAXING": 0.1,
+    "BJ_HUAIROU": 0.325,
+    "BJ_PINGGU": 0.1,
+    "BJ_MIYUN": 0.1,
+    "BJ_YANQING": 0.12
+  },
+  "hazard_forecast_source": "Open-Meteo Historical / ERA5 reanalysis (observed hindcast)",
+  "hazard_forecast_available_time": "2026-11-14T12:50:47.663963+00:00",
+  "forecast_source": "Open-Meteo Historical / ERA5 reanalysis",
+  "role": "test",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "input_mode": "observed_hindcast",
+  "numerical_forecast": {
+    "model": "cma_grapes_global",
+    "source": "Open-Meteo Historical Forecast API",
+    "documentation_url": "https://open-meteo.com/en/docs/historical-forecast-api",
+    "data_kind": "historical_operational_model_forecast",
+    "initialization_metadata": "exact_run_not_exposed_by_api",
+    "file": "model_forecast_weather.csv"
+  },
+  "official_notices": [
+    {
+      "title": "北京市气象台2024年6月21日11时16分发布雷电蓝色预警信号",
+      "url": "https://yjglj.beijing.gov.cn/art/2024/6/21/art_2472_677286.html",
+      "published_at": "2024-06-21T11:16:00+08:00",
+      "source_role": "official_warning_linked_to_hindcast_not_quantitative_forecast"
+    }
+  ],
+  "quantitative_forecasts": [
+    {
+      "event_id": "BJ_20240621_RAIN_HINDCAST",
+      "zone_ids": [],
+      "issued_at": "2024-06-21",
+      "issue_time_precision": "date_only",
+      "valid_from": "2024-06-21T00:00:00+08:00",
+      "valid_to": "2024-06-21T18:00:00+08:00",
+      "thresholds": {
+        "city_mean_precipitation_min_mm": 2.0,
+        "city_mean_precipitation_max_mm": 5.0,
+        "local_precipitation_max_mm": 40.0,
+        "max_hourly_rate_mm_per_hour": 30.0
+      },
+      "threshold_type": "range_and_upper_bound",
+      "source_name": "北京日报/环球时报（气象北京）",
+      "source_url": "https://hqtime.huanqiu.com/article/4IIKW3CR3Vh",
+      "local_file": "raw/news/rain_summary_forecast_20240621_huanqiu.txt",
+      "sha256": "48a0e53b32e7b4bc8a0eac0773f8e9062518bb17c3b267509e1921bdd2307caf",
+      "source_level": "reliable_media_with_official_meteorological_data",
+      "input_mode": "ex_ante_quantitative_warning",
+      "limitations": "为日降水量范围预报，不是格点数值预报；原始页面未提供精确到分钟的发布时间。"
+    }
+  ]
+}

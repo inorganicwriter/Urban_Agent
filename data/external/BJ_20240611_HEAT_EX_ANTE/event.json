@@ -1,0 +1,22 @@
+{
+  "event_id": "BJ_20240611_HEAT_EX_ANTE",
+  "city_name": "Beijing",
+  "hazard_type": "extreme_heat",
+  "start_time": "2024-06-11T13:00:00+08:00",
+  "end_time": "2024-06-11T19:00:00+08:00",
+  "forecast_available_time": "2024-06-10T17:00:00+08:00",
+  "lead_time_hours": 20,
+  "duration_hours": 6,
+  "total_hours": 120,
+  "event_start_hour": 48,
+  "peak_intensity": 0.925,
+  "hazard_intensity_source": "explicit_synthetic_warning_scenario_not_official_measurement",
+  "hazard_distribution": null,
+  "hazard_forecast_source": "Beijing Emergency Management / Beijing Meteorological Bureau",
+  "hazard_forecast_available_time": "2024-06-10T17:00:00+08:00",
+  "forecast_source": "Beijing Emergency Management / Beijing Meteorological Bureau",
+  "role": "test",
+  "data_kind": "observed",
+  "provenance_status": "unverified",
+  "input_mode": "ex_ante_forecast"
+}

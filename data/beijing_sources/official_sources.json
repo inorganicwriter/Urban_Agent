@@ -1,0 +1,110 @@
+{
+  "heat_orange_20240610": {
+    "title": "北京市气象台2024年6月10日17时00分升级发布高温橙色预警信号",
+    "url": "https://yjglj.beijing.gov.cn/art/2024/6/10/art_2472_676806.html",
+    "local_file": "raw/official/heat_orange_20240610.html",
+    "sha256": "de178b35170800033da16fb407552cf78476b08ae0c90543392f8704e5b680aa",
+    "published_at": "2024-06-10T17:00:00+08:00",
+    "source_role": "ex_ante_official_warning"
+  },
+  "heat_orange_20240616": {
+    "title": "市气象台发布高温橙色预警信号",
+    "url": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/tzxx/202406/t20240616_3713672.html",
+    "local_file": "raw/official/heat_orange_20240616.html",
+    "sha256": "77d52c67cc71b4f1b1d488f297cc4c2f25328b6a4ba8a29efeb5cc49e9148031",
+    "published_at": "2024-06-16T17:00:00+08:00",
+    "source_role": "ex_ante_official_warning"
+  },
+  "wind_blue_cancellation_20240423": {
+    "title": "北京市气象台2024年4月23日16时20分解除大风蓝色预警信号",
+    "url": "https://yjglj.beijing.gov.cn/art/2024/4/23/art_2472_675120.html",
+    "local_file": "raw/official/wind_blue_cancellation_20240423.html",
+    "sha256": "edf33132d748ac5effa9d251cab8b53ea4c424916e641434fd6903bf4a844b2c",
+    "published_at": "2024-04-23T16:20:00+08:00",
+    "source_role": "official_hazard_cancellation_time_boundary_not_impact_observation"
+  },
+  "thunder_blue_20240519": {
+    "title": "北京市气象台2024年5月19日05时00分发布雷电蓝色预警信号",
+    "url": "https://yjglj.beijing.gov.cn/art/2024/5/19/art_2472_676094.html",
+    "local_file": "raw/official/thunder_blue_20240519.html",
+    "sha256": "056689b702fac1c5ab1e79b3aafcf06ec4814e14d365a55303ceecac88ab857c",
+    "published_at": "2024-05-19T05:00:00+08:00",
+    "source_role": "official_warning_linked_to_hindcast_not_quantitative_forecast"
+  },
+  "thunder_blue_cancellation_20240519": {
+    "title": "北京市气象台2024年5月19日10时30分解除雷电蓝色预警信号",
+    "url": "https://yjglj.beijing.gov.cn/art/2024/5/19/art_2472_676098.html",
+    "local_file": "raw/official/thunder_blue_cancellation_20240519.html",
+    "sha256": "ff01064b1d6cb766ac036abfe2eb32955391f90629ef420e6baff4ab46052d79",
+    "published_at": "2024-05-19T10:30:00+08:00",
+    "source_role": "official_hazard_cancellation_time_boundary_not_impact_observation"
+  },
+  "thunder_blue_20240621": {
+    "title": "北京市气象台2024年6月21日11时16分发布雷电蓝色预警信号",
+    "url": "https://yjglj.beijing.gov.cn/art/2024/6/21/art_2472_677286.html",
+    "local_file": "raw/official/thunder_blue_20240621.html",
+    "sha256": "3938f112ff9d854fe7448f1ef5b42abe6b2b30488454dd13ca02f030d9eb5b38",
+    "published_at": "2024-06-21T11:16:00+08:00",
+    "source_role": "official_warning_linked_to_hindcast_not_quantitative_forecast"
+  },
+  "rainfall_open_data_2020_2024": {
+    "title": "北京市水务局雨量数据",
+    "url": "https://data.beijing.gov.cn/zyml/ajg/sswj/93f6b72b3b0146518b0f05550cecce58.htm",
+    "local_file": "raw/official/rainwater_open_data_page.html",
+    "sha256": "ca764d5ad8c6db96a6184f75ebddcad94db0d37bf0bb77830daa0a65f7e66d53",
+    "published_at": "2025-01-11",
+    "updated_at": "2026-07-08",
+    "time_range": "2020-2024",
+    "geographic_scope": "全市",
+    "record_count": 1048575,
+    "fields": ["测站编码", "时间", "水量", "交换时间"],
+    "source_role": "metadata_registered_download_requires_registered_account",
+    "notes": "资源声明无条件开放，但实际下载跳转注册登录页；当前未取得观测记录，不得将登录页或元数据当作雨量观测。"
+  },
+  "drainage_capacity_assessment_procurement_202603": {
+    "title": "典型下凹桥区排水防涝能力评估采购需求",
+    "url": "https://swj.beijing.gov.cn/zwgk/zfcg/zbgg/202603/P020260317642626354062.pdf",
+    "local_file": "raw/official/drainage_capacity_assessment_procurement_202603.pdf",
+    "sha256": "9c4a0157f8808c9af55cc4cb948fe19345ee4368f88a7f0ff326bf09706dc22b",
+    "document_date": "2026-03",
+    "source_role": "evidence_capacity_assessment_required_not_observed_district_capacity",
+    "coverage": "85座中心城区重要等级以上下凹桥区",
+    "notes": "文件要求摸排排水能力、管线测绘并建立设施基础数据文件；未提供可直接用于16区的实测排水能力数值。"
+  },
+  "flood_risk_map_20240711": {
+    "title": "北京市水务局发布郊区新城积水内涝风险地图",
+    "url": "http://bj.people.com.cn/n2/2024/0711/c82840-40908370.html",
+    "local_file": "raw/official/flood_risk_map_20240711_people.html",
+    "sha256": "60849309792331ba54e4f5d06c02a5baa3576f1bb8a91ca444d021cadc2b4b18",
+    "published_at": "2024-07-11T08:58:53+08:00",
+    "source_role": "risk_background_not_drainage_capacity_or_event_impacts",
+    "notes": "原文明确覆盖16区，采用风险分布图与信息列表；该来源不直接提供本项目的排水能力或事件灾情数值。"
+  },
+  "rainfall_summary_20240519": {
+    "title": "北京今天云量较多有分散性雷雨叨扰",
+    "url": "https://e.weather.com.cn/news/2024/05/3756673.shtml",
+    "local_file": "raw/official/rainfall_summary_20240519_weather.html",
+    "sha256": "afe171bb9bc636b0cedd9ff011f793cac01222bf6f14ba4825ebe4223d6124f4",
+    "published_at": "2024-05-19T07:20:03+08:00",
+    "source_role": "observed_event_summary_not_raw_station_series",
+    "notes": "中国天气网报告截至05时全市平均降水量1.4毫米，密云冶仙塔最大45.3毫米；不能替代水务局逐站逐时原始记录。"
+  },
+  "flood_traffic_rules_20240607": {
+    "title": "交管部门强化汛期保障 道路积水达27厘米时中断交通",
+    "url": "https://www.beijing.gov.cn/ywdt/gzdt/202406/t20240607_3706902.html",
+    "local_file": "raw/official/flood_traffic_rules_20240607.html",
+    "sha256": "7d23ff45f285e7deea0af772bae9b458523a6b86d5f7fd1f374b4846736936dd",
+    "published_at": "2024-06-07",
+    "source_role": "official_response_threshold_context_not_event_impacts_or_capacity",
+    "notes": "官方给出20厘米启动应急保障、27厘米临时交通管理规则，并报告484处下凹桥预案和121处重点隐患点；不包含逐点坐标、实测排水能力或事件灾情。"
+  },
+  "district_population_yearbook_2024": {
+    "title": "北京统计年鉴2024 表3-4 常住人口总量及人口密度（按地区分）（2023年）",
+    "url": "https://nj.tjj.beijing.gov.cn/nj/main/2024-tjnj/zk/e/html/C03-04.xls",
+    "local_file": "raw/official/beijing_yearbook_2024_C03_04_population.xls",
+    "sha256": "3e8a64a31828b8d9c6fc0add839e313329b13d7b04a2d1ed55d5acb7af824782",
+    "published_at": "2024",
+    "source_role": "official_district_population_cross_check",
+    "notes": "北京市统计局原始Excel；用于平谷人口官方复核及大兴人口口径校正。"
+  }
+}

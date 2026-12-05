@@ -1,0 +1,40 @@
+{
+  "dataset_id": "NOAA-ISD-54511099999-2024",
+  "data_kind": "observed_station_hourly",
+  "provenance_status": "unverified",
+  "source_name": "NOAA NCEI Integrated Surface Database",
+  "source_url": "https://noaa-global-hourly-pds.s3.amazonaws.com/2024/54511099999.csv",
+  "license": "NOAA public data",
+  "raw_file": "data\\beijing_sources\\raw\\noaa\\54511099999_2024.csv",
+  "raw_file_sha256": "1c48606ab834366630540514a37769c063ef79b4a41d0634026d99efe4539c3e",
+  "processed_file": "data\\beijing_sources\\processed\\noaa_54511099999_2024_hourly.csv",
+  "station": {
+    "id": 54511099999,
+    "name": "BEIJING CAPITAL INTERNATIONAL AIRPORT, CH",
+    "latitude": 40.080111,
+    "longitude": 116.584556,
+    "elevation_m": 35.35
+  },
+  "source_timezone": "UTC",
+  "processed_timezone": "Asia/Shanghai",
+  "raw_row_count": 19720,
+  "hourly_row_count": 8418,
+  "expected_hour_count_2024_leap_year": 8784,
+  "missing_hour_count": 366,
+  "temperature_coverage_hours": 8418,
+  "precipitation_coverage_hours": 231,
+  "wind_coverage_hours": 8418,
+  "start_time_utc": "2024-01-01T00:00:00+00:00",
+  "end_time_utc": "2024-12-31T23:00:00+00:00",
+  "aggregation_method": "Prefer FM-12 then FM-15 then FM-16 per source timestamp; mean temperature/wind per UTC hour; sum AA1 precipitation; missing values remain null, never zero-filled",
+  "coverage_role": "single_airport_station_not_16_district_complete",
+  "station_catalog": {
+    "url": "https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv",
+    "local_file": "data/beijing_sources/raw/noaa/isd-history.csv",
+    "sha256": "1994747ab4af1b97e63adb434b4d0d022f2daee76f0c144ea9ab46be2d906604",
+    "regional_candidate_count": 7,
+    "active_2024_beijing_district_stations": ["54511099999"],
+    "note": "其他候选站位于北京行政边界外或已于2024年前停测，不能用于补齐16区。"
+  },
+  "quality_control": "Source report types and null flags retained; no interpolation or post-event forecast substitution"
+}

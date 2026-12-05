@@ -1,0 +1,178 @@
+{
+  "year": 2023,
+  "unit_gdp": "100m_cny",
+  "unit_population": "10000_persons",
+  "summary": {
+    "official_document_districts": 16,
+    "secondary_unverified_districts": 0,
+    "note": "All district records are verified against official district documents and Beijing Statistical Yearbook 2024 table 3-4. Pinggu per-capita GDP is derived from official GDP and population; Daxing population was corrected to the official yearbook value."
+  },
+  "districts": {
+    "BJ_DONGCHENG": {
+      "gdp_100m_cny": 3574.3,
+      "population_10k": 70.3,
+      "gdp_per_capita_cny": 508000.0,
+      "per_capita_method": "reported_official",
+      "source_level": "official_document",
+      "source_url": "https://www.bjdch.gov.cn/zwgk/sjgk/tjgb/202404/P020240430718457062117.pdf",
+      "local_file": "raw/official/gdp_2023_dongcheng.pdf",
+      "sha256": "af784600109d8284ba0938fbfc461c1c8c10396c5eb92c79e0eed0358fc0f905"
+    },
+    "BJ_XICHENG": {
+      "gdp_100m_cny": 6002.7,
+      "population_10k": 109.9,
+      "gdp_per_capita_cny": 545946.0,
+      "per_capita_method": "reported_official",
+      "source_level": "official_document",
+      "source_url": "https://www.bjxch.gov.cn/xcsj/xxxq/pnidpv950013.html",
+      "local_file": "raw/official/gdp_2023_xicheng.html",
+      "sha256": "78d8218d81d81bca2ecfd99394968b5151d9c38b00582fcedd07595234d925a1"
+    },
+    "BJ_CHAOYANG": {
+      "gdp_100m_cny": 8387.2,
+      "population_10k": 344.6,
+      "gdp_per_capita_cny": 243389.43702843878,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "http://www.bjchy.gov.cn/affair/tjgb/4028805a8eef7990018ef56da9710468.html",
+      "local_file": "raw/official/gdp_2023_chaoyang.html",
+      "sha256": "213558597d804d66cb0e621e6dcc758288a1df90f17f739e63849a1144a39292"
+    },
+    "BJ_FENGTAI": {
+      "gdp_100m_cny": 2187.5,
+      "population_10k": 201.1,
+      "gdp_per_capita_cny": 109000.0,
+      "per_capita_method": "reported_official",
+      "source_level": "official_document",
+      "source_url": "https://www.bjft.gov.cn/ftq/ndgb/202403/8a43d8e31bce479bb2b33509133e7afc.shtml",
+      "local_file": "raw/official/gdp_2023_fengtai.html",
+      "sha256": "7ada352be701f9849d49f451262847370524ba79bfaec6746351a32199a107b2"
+    },
+    "BJ_SHIJINGSHAN": {
+      "gdp_100m_cny": 1074.8,
+      "population_10k": 56.4,
+      "gdp_per_capita_cny": 191000.0,
+      "per_capita_method": "reported_official",
+      "source_level": "official_document",
+      "source_url": "https://www.bjsjs.gov.cn/gongkai/zwgkpd/ztzl/2023/sjkfzl/sjtj/gbnj/202510/P020240410341934956002.pdf",
+      "local_file": "raw/official/gdp_2023_shijingshan.pdf",
+      "sha256": "0b2f0af54e6c502cfefd8aa51a99e853d13ec20c076345de9e610c3b04f249ce"
+    },
+    "BJ_HAIDIAN": {
+      "gdp_100m_cny": 11020.2,
+      "population_10k": 312.5,
+      "gdp_per_capita_cny": 352646.4,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://zyk.bjhd.gov.cn/sjkf/tjgb/202404/t20240412_4648501.shtml",
+      "local_file": "raw/official/gdp_2023_haidian.html",
+      "sha256": "d42b3277322e47a296b6ef0451946afd7bf6cd7c99b2e2e1ab80f29fc3fea22c"
+    },
+    "BJ_MENTOUGOU": {
+      "gdp_100m_cny": 281.1,
+      "population_10k": 39.7,
+      "gdp_per_capita_cny": 70806.04534005037,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjmtg.gov.cn/bjmtg/zwxx/tjxx/202405/a32ec8e6bb32449fb16f7598cfbfb10b.shtml",
+      "local_file": "raw/official/gdp_2023_mentougou.html",
+      "sha256": "cb8a265c3e7fe6ebc2b32855dab27b96a218de46d7f652188617f4c87cb04970"
+    },
+    "BJ_FANGSHAN": {
+      "gdp_100m_cny": 884.8,
+      "population_10k": 131.2,
+      "gdp_per_capita_cny": 67439.0243902439,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "http://www.bjfsh.gov.cn/zhxw/sukfpt/tjsj/tjgb/202405/P020240517524047539496.pdf",
+      "local_file": "raw/official/gdp_2023_fangshan.pdf",
+      "sha256": "372df0b1da66a9a78d9254637ebd6626fb3003ab91987620d6f6e03c9427b5ca"
+    },
+    "BJ_TONGZHOU": {
+      "gdp_100m_cny": 1303.6,
+      "population_10k": 184.5,
+      "gdp_per_capita_cny": 70655.82655826558,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjtzh.gov.cn/bjtz/fileDir/resource/cms/2025/12/2025121715401414735.pdf",
+      "local_file": "raw/official/gdp_2023_tongzhou.pdf",
+      "sha256": "b1720e7865bd6843ea400f7772e61a15613a7b069d10ec9a5ddf5042eae8f391"
+    },
+    "BJ_SHUNYI": {
+      "gdp_100m_cny": 2203.6,
+      "population_10k": 132.7,
+      "gdp_per_capita_cny": 166058.77920120573,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjshy.gov.cn/web/zwgk/tjxx/ndsj/1533480/2024122014484194057.pdf",
+      "local_file": "raw/official/gdp_2023_shunyi.pdf",
+      "sha256": "48b6eb76437ea5fb35f7defdaae99588e5a6f007ad802db07afcc7a82d94efa9"
+    },
+    "BJ_CHANGPING": {
+      "gdp_100m_cny": 1424.6,
+      "population_10k": 227.2,
+      "gdp_per_capita_cny": 62702.46478873239,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjchp.gov.cn/cpqzf/fileDir/resource/cms/article/1006468/cp5783708/2024041011314538785.pdf",
+      "local_file": "raw/official/gdp_2023_changping.pdf",
+      "sha256": "d73d24ed0d7b5962690464c87acaedd01fa441768aedaca33cd63966664a6399"
+    },
+    "BJ_DAXING": {
+      "gdp_100m_cny": 1041.1,
+      "population_10k": 199.4,
+      "gdp_per_capita_cny": 52211.634904472,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjdx.gov.cn/bjsdxqrmzf/zwfw/sjfbzl/ndsj/2150603/2024042317273155658.pdf",
+      "local_file": "raw/official/gdp_2023_daxing.pdf",
+      "sha256": "26a96ed00458950be86d4a242f3974c82b2110a0dbc328750903cd0677309f7c",
+      "population_source_url": "https://nj.tjj.beijing.gov.cn/nj/main/2024-tjnj/zk/e/html/C03-04.xls",
+      "population_local_file": "raw/official/beijing_yearbook_2024_C03_04_population.xls",
+      "population_sha256": "3e8a64a31828b8d9c6fc0add839e313329b13d7b04a2d1ed55d5acb7af824782"
+    },
+    "BJ_HUAIROU": {
+      "gdp_100m_cny": 482.6,
+      "population_10k": 44.0,
+      "gdp_per_capita_cny": 109681.81818181818,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjhr.gov.cn/zwgk/sj/tjgb/202404/P020240401336109928044.doc",
+      "local_file": "raw/official/gdp_2023_huairou.doc",
+      "sha256": "b28e36fe4c42d61e28515ea4cf23085797bda64e34aa8e382a119b5bc44b1ac4"
+    },
+    "BJ_PINGGU": {
+      "gdp_100m_cny": 451.6,
+      "population_10k": 45.6,
+      "gdp_per_capita_cny": 99035.08771929824,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjpg.gov.cn/pgqrmzf/bm/tjj60/tjxx46/883385/index.html",
+      "local_file": "raw/official/gdp_2023_pinggu_official.html",
+      "sha256": "63f53ebf8f490982630b3d4f259fe2bd8272cf2af812f8493f444c12cdd0b4eb",
+      "population_source_url": "https://nj.tjj.beijing.gov.cn/nj/main/2024-tjnj/zk/e/html/C03-04.xls",
+      "population_local_file": "raw/official/beijing_yearbook_2024_C03_04_population.xls",
+      "population_sha256": "3e8a64a31828b8d9c6fc0add839e313329b13d7b04a2d1ed55d5acb7af824782"
+    },
+    "BJ_MIYUN": {
+      "gdp_100m_cny": 374.0,
+      "population_10k": 52.4,
+      "gdp_per_capita_cny": 71374.04580152672,
+      "per_capita_method": "derived_official_gdp_divided_by_official_population",
+      "source_level": "official_document",
+      "source_url": "https://www.bjmy.gov.cn/zwgk/tj/tjgb/202404/P020240418347015609156.doc",
+      "local_file": "raw/official/gdp_2023_miyun.doc",
+      "sha256": "28c6d01b3b0fc82c2ee018fafdf2870455ebcc4128ed351ff40f11cb78328006"
+    },
+    "BJ_YANQING": {
+      "gdp_100m_cny": 224.139,
+      "population_10k": 34.3,
+      "gdp_per_capita_cny": 65347.0,
+      "per_capita_method": "reported_official",
+      "source_level": "official_document",
+      "source_url": "http://www.bjyq.gov.cn/yanqing/zwgk/tjgb/yq23251693/index.shtml",
+      "local_file": "raw/official/gdp_2023_yanqing_official.html",
+      "sha256": "586137b2116a52108b7d62ae298cb13c5d7b19333e4b8c6bfe158999b1df9c08"
+    }
+  }
+}

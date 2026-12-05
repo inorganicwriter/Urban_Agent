@@ -1,0 +1,22 @@
+{
+  "event_id": "BJ_20240617_HEAT_EX_ANTE",
+  "data_kind": "observed",
+  "provenance_status": "unverified",
+  "is_verified_observed": false,
+  "source_name": "Beijing Municipal Government / Beijing Meteorological Bureau",
+  "source_url": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/tzxx/202406/t20240616_3713672.html",
+  "dataset_id": "BJ-GAODE-GRID500-20230901-20240711",
+  "license": "Internal research use only; redistribution prohibited; official government public notice",
+  "retrieved_at": "2026-11-14T12:51:22.197411+00:00",
+  "aggregation_method": "Stream 15-minute HDF5 rows; require hourly mean active-grid ratio >=80% and each timestep >=50% without imputation; sum four interval counts to hourly values; aggregate grids and OD pairs to 16 districts using district-boundary area-intersection weights with nearest-centroid fallback for 28 boundary-edge grids.; official warning time window, no post-event ex-ante intensity inference",
+  "raw_file_checksums": {
+    "inflow.h5": "2129e63d9a58b6f8f091625c33d865c1ee76c7761f617e2d7a803e07d8e9d609",
+    "od.h5": "6c9507a10df6312724e973443d74539a286a7c66b3e30618003801733bda5245",
+    "heat_orange_20240616.html": "77d52c67cc71b4f1b1d488f297cc4c2f25328b6a4ba8a29efeb5cc49e9148031"
+  },
+  "checksums": {
+    "event.json": "786c24c17546da58bdc28cf0281d4db9bbadae934f0505f556fca11894e8c9f5",
+    "zones.csv": "72fb96d1002de887c185dc8f9a59db758e77796d25402e777f1b0ec0b0842716",
+    "activity.csv": "857101cee0e1f8e121d1aa0ad4aa544b1e154ae0574ac552de9905057e640cd9"
+  }
+}

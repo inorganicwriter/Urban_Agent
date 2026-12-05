@@ -1,0 +1,621 @@
+{
+  "event_id": "BJ_20240519_RAIN_HINDCAST",
+  "query_date": "2024-05-18T00:00:00Z",
+  "source": "OpenStreetMap via Overpass API historical queries",
+  "license": "ODbL-1.0",
+  "retrieved_at": "2026-11-11T08:30:10.037490+00:00",
+  "road_status": "complete_16_districts",
+  "poi_status": "complete_16_districts",
+  "roads": {
+    "110101": {
+      "file": "historical\\BJ_20240519\\osm_roads_110101.json",
+      "sha256": "9d00f642954a44b803cc3d9715c9f2695c96ba6c33c90253547f4dda41400ccc",
+      "way_count": 12546,
+      "bbox": [
+        39.848682000000004,
+        116.37058999999999,
+        39.983995,
+        116.46093900000001
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.848682000000004,116.37058999999999,39.983995,116.46093900000001);way[\"railway\"](39.848682000000004,116.37058999999999,39.983995,116.46093900000001););out geom;"
+    },
+    "110102": {
+      "file": "historical\\BJ_20240519\\osm_roads_110102.json",
+      "sha256": "9f530d0dfd8560be4ef00ba127585ee0b2ffcd89513bcf4990dae5bc76db96da",
+      "way_count": 12638,
+      "bbox": [
+        39.85869,
+        116.31075899999999,
+        39.982858,
+        116.409474
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.85869,116.31075899999999,39.982858,116.409474);way[\"railway\"](39.85869,116.31075899999999,39.982858,116.409474););out geom;"
+    },
+    "110105": {
+      "file": "historical\\BJ_20240519\\osm_roads_110105.json",
+      "sha256": "653e26a7575d02f9c5374907f2ca856b11423d44f4e460bf18791acc57a336b1",
+      "way_count": 46836,
+      "bbox": [
+        39.799772000000004,
+        116.340873,
+        40.117815,
+        116.655277
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.799772000000004,116.340873,40.117815,116.655277);way[\"railway\"](39.799772000000004,116.340873,40.117815,116.655277););out geom;"
+    },
+    "110106": {
+      "file": "historical\\BJ_20240519\\osm_roads_110106.json",
+      "sha256": "54748c146f993b32594ac473912b320bf7076cfb29b24636fb77bc1de1bcccda",
+      "way_count": 26702,
+      "bbox": [
+        39.751626,
+        116.04464999999999,
+        39.906788999999996,
+        116.477794
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.751626,116.04464999999999,39.906788999999996,116.477794);way[\"railway\"](39.751626,116.04464999999999,39.906788999999996,116.477794););out geom;"
+    },
+    "110107": {
+      "file": "historical\\BJ_20240519\\osm_roads_110107.json",
+      "sha256": "aed451801b32ebc99d3a4766824c2073b64e444c8bf60666ac040c64030515da",
+      "way_count": 9625,
+      "bbox": [
+        39.864125,
+        116.10194999999999,
+        40.003442,
+        116.26908900000001
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.864125,116.10194999999999,40.003442,116.26908900000001);way[\"railway\"](39.864125,116.10194999999999,40.003442,116.26908900000001););out geom;"
+    },
+    "110108": {
+      "file": "historical\\BJ_20240519\\osm_roads_110108.json",
+      "sha256": "ce72cd33afb386844fa7dbb86b975653c9d98cdd53559cd026f78413ffd861f7",
+      "way_count": 53595,
+      "bbox": [
+        39.876833000000005,
+        116.038878,
+        40.170984,
+        116.40510300000001
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.876833000000005,116.038878,40.170984,116.40510300000001);way[\"railway\"](39.876833000000005,116.038878,40.170984,116.40510300000001););out geom;"
+    },
+    "110109": {
+      "file": "historical\\BJ_20240519\\osm_roads_110109.json",
+      "sha256": "3225a7d160712dbb601151de6bb841168d517c4daa51018909dd504a93ebe519",
+      "way_count": 38987,
+      "bbox": [
+        39.802541000000005,
+        115.413411,
+        40.188708,
+        116.18533500000001
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.802541000000005,115.413411,40.188708,116.18533500000001);way[\"railway\"](39.802541000000005,115.413411,40.188708,116.18533500000001););out geom;"
+    },
+    "110111": {
+      "file": "historical\\BJ_20240519\\osm_roads_110111.json",
+      "sha256": "1fd3ccb3a85b8660101ca808d3fc4b3dd51f62c97d9c707a87aa0dd95f37ce94",
+      "way_count": 54412,
+      "bbox": [
+        39.497045,
+        115.41520899999999,
+        39.935233,
+        116.264426
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.497045,115.41520899999999,39.935233,116.264426);way[\"railway\"](39.497045,115.41520899999999,39.935233,116.264426););out geom;"
+    },
+    "110112": {
+      "file": "historical\\BJ_20240519\\osm_roads_110112.json",
+      "sha256": "5c44ac4cf5461b02bb773db308485f45d4f22fff8a7d876f4b92d06faffb5b13",
+      "way_count": 28541,
+      "bbox": [
+        39.583382,
+        116.510075,
+        40.04175,
+        116.963797
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.583382,116.510075,40.04175,116.963797);way[\"railway\"](39.583382,116.510075,40.04175,116.963797););out geom;"
+    },
+    "110113": {
+      "file": "historical\\BJ_20240519\\osm_roads_110113.json",
+      "sha256": "868e77899810b7ef27cd24f7814fe3f241d0d4b6b69aa9b969c3eaf00953f730",
+      "way_count": 15879,
+      "bbox": [
+        39.998270000000005,
+        116.456498,
+        40.321203999999994,
+        116.996274
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.998270000000005,116.456498,40.321203999999994,116.996274);way[\"railway\"](39.998270000000005,116.456498,40.321203999999994,116.996274););out geom;"
+    },
+    "110114": {
+      "file": "historical\\BJ_20240519\\osm_roads_110114.json",
+      "sha256": "9efa468e2bcb82984608d3c0408ee34ab0ea38fa038c08f9e16677b51ebee958",
+      "way_count": 41523,
+      "bbox": [
+        40.026766,
+        115.834418,
+        40.402415,
+        116.51595900000001
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](40.026766,115.834418,40.402415,116.51595900000001);way[\"railway\"](40.026766,115.834418,40.402415,116.51595900000001););out geom;"
+    },
+    "110115": {
+      "file": "historical\\BJ_20240519\\osm_roads_110115.json",
+      "sha256": "b5ce05e386871329060bd63e27f1a590dfd76d829032d848b085393ff946617e",
+      "way_count": 35631,
+      "bbox": [
+        39.432758,
+        116.20548699999999,
+        39.841902999999995,
+        116.737065
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](39.432758,116.20548699999999,39.841902999999995,116.737065);way[\"railway\"](39.432758,116.20548699999999,39.841902999999995,116.737065););out geom;"
+    },
+    "110116": {
+      "file": "historical\\BJ_20240519\\osm_roads_110116.json",
+      "sha256": "a9b0136474f27ac0f738875fd79a2dac40bd5a96a34b2432132f24d26f5f2998",
+      "way_count": 16550,
+      "bbox": [
+        40.224282,
+        116.27600299999999,
+        41.0708,
+        116.896961
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](40.224282,116.27600299999999,41.0708,116.896961);way[\"railway\"](40.224282,116.27600299999999,41.0708,116.896961););out geom;"
+    },
+    "110117": {
+      "file": "historical\\BJ_20240519\\osm_roads_110117.json",
+      "sha256": "77caae26f1aeea867a6ad5ef39b01c1d5e554fa006f28fa25c68292126419da1",
+      "way_count": 7532,
+      "bbox": [
+        40.019915000000005,
+        116.919685,
+        40.387767,
+        117.41770000000001
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](40.019915000000005,116.919685,40.387767,117.41770000000001);way[\"railway\"](40.019915000000005,116.919685,40.387767,117.41770000000001););out geom;"
+    },
+    "110118": {
+      "file": "historical\\BJ_20240519\\osm_roads_110118.json",
+      "sha256": "9d7824dff81519689222f23af6347008ec50bdc8038c4991f50970dcc020bec4",
+      "way_count": 16398,
+      "bbox": [
+        40.210118,
+        116.655771,
+        40.811076,
+        117.524583
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": "[out:json][date:\"2024-05-18T00:00:00Z\"][timeout:240];(way[\"highway\"](40.210118,116.655771,40.811076,117.524583);way[\"railway\"](40.210118,116.655771,40.811076,117.524583););out geom;"
+    },
+    "110119": {
+      "file": "historical\\BJ_20240519\\osm_roads_110119.json",
+      "sha256": "ee73f7992314a9b599295e6e7f5a600c5eb3aeeae78be3ccca1ab85bb177ebc0",
+      "way_count": 20179,
+      "bbox": [
+        40.255612,
+        115.72605,
+        40.801831,
+        116.584092
+      ],
+      "query_date": "2024-05-18T00:00:00Z",
+      "query": null,
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_roads_110119_tile_0_0.json",
+          "sha256": "7e5cb5e9e76003460e0bfc6949310060cfa0a7b59f55996bb081f84fa42db0fb"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_roads_110119_tile_0_1.json",
+          "sha256": "1829b3af3d1879ca098a8cfbc215e0beb659ee7477dfa43f5ce0ee30872b968b"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_roads_110119_tile_1_0.json",
+          "sha256": "a9ad5869fd4e0c7f8e98f7574d778355924d829967404d58dfad6b22825210f2"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_roads_110119_tile_1_1.json",
+          "sha256": "83137945dd4aa5aa0471d08d42eca05c3709cb27fb53f209207665170c6d6a8c"
+        }
+      ],
+      "note": "整区查询失败，文件由四个历史分块按type和id去重合并"
+    }
+  },
+  "historical_verification": {
+    "way_id": 4231222,
+    "requested_date": "2024-05-18T00:00:00Z",
+    "returned_version": 25,
+    "returned_timestamp": "2023-10-26T10:35:29Z",
+    "current_version_at_check": 26,
+    "current_timestamp_at_check": "2025-03-01T09:53:40Z",
+    "note": "Overpass响应头的timestamp_osm_base是服务器当前时间；历史性通过同一要素的历史版本验证。"
+  },
+  "limitations": [
+    "按区界外扩0.01度下载，跨界要素会重复，跨区使用前必须按type和id去重",
+    "当前仅注册2024-05-19事件，不代表其他事件的历史OSM已补齐",
+    "尚未替代主分析中的当前OSM上下文",
+    "POI按区界外扩0.01度下载，跨区使用前必须按type和id去重"
+  ],
+  "poi_complete_districts": [
+    "110101",
+    "110102",
+    "110105",
+    "110106",
+    "110107",
+    "110108",
+    "110109",
+    "110111",
+    "110112",
+    "110113",
+    "110114",
+    "110115",
+    "110116",
+    "110117",
+    "110118",
+    "110119"
+  ],
+  "pois": {
+    "110101": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110101.json",
+      "sha256": "b01eca31b6ff9237bc035d5d4154a972342cee1cffe6afa6ba27d0edb6eb650d",
+      "element_count": 9391,
+      "query_date": "2024-05-18T00:00:00Z"
+    },
+    "110102": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110102.json",
+      "sha256": "b1b667d09a36faa761a3737538cba5aea1d02ccaa4ebfb3ce71be12094d9fc8f",
+      "element_count": 8346,
+      "query_date": "2024-05-18T00:00:00Z"
+    },
+    "110105": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110105.json",
+      "sha256": "727e9ca329e094b94b539d5ac0c94d627308cb16782b6c2d072170575a67da90",
+      "element_count": 25601,
+      "query_date": "2024-05-18T00:00:00Z"
+    },
+    "110106": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110106.json",
+      "sha256": "72e27905b6b82d9f4a6c6505be2f5cef6ec6d2c05cbaaf7e9850021a67cd6937",
+      "element_count": 12285,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110106_tile_0_0.json",
+          "sha256": "39eea683ead2cf7789f77bf0588e6b83f4b86108be52314783144a591d6d2118"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110106_tile_0_1.json",
+          "sha256": "c3a47db72b0f59f9a86d92d3328f819ad208af98818413285ff85761546a7d9b"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110106_tile_1_0.json",
+          "sha256": "e885b3edd45ab51ea2165ac71afa8206ff19e1b9361298e7fe4e8fb9274439bb"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110106_tile_1_1.json",
+          "sha256": "660c495137a67736aae7dbc05ba1a515a69082b216075f23aef73dc7f4eb37a7"
+        }
+      ]
+    },
+    "110107": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110107.json",
+      "sha256": "555c3114f637e205f641f8805cf4c686f93b1b5dee4caaeeabbf91848bbcedf8",
+      "element_count": 4092,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110107_tile_0_0.json",
+          "sha256": "0abd6e21984970fc167a084eae8ff9b3aa5e062fc862adf54ad34a1f52623b8c"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110107_tile_0_1.json",
+          "sha256": "56679b53983cfcea35eb034e46d3cce33e4470f6a379e8eee778c8103c684054"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110107_tile_1_0.json",
+          "sha256": "28e52ff013a151c4e3e7598afa85ed6ff0d85eb7b7fb8508a939131b9ad2abe8"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110107_tile_1_1.json",
+          "sha256": "b6a7f567d91b555b600c4db7b577349fd89ebf9e5747dd7959a4615e9f605bcf"
+        }
+      ]
+    },
+    "110108": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110108.json",
+      "sha256": "191c53edbdbff148d680b23a3701868e046e887e73598805da451c925180c286",
+      "element_count": 22021,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110108_tile_0_0.json",
+          "sha256": "52b58e67223d5ee100fa28e9da9dd9ef0c29a41d82ac168f0aa0d3cbdc329f41"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110108_tile_0_1.json",
+          "sha256": "a2ebaace75920cf10e905333d22d69298832963f23880559586037e002401502"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110108_tile_1_0.json",
+          "sha256": "1181db1635cf56d2218e2ef389575e93c7adc9cc28db68e064c380e6e546b3c5"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110108_tile_1_1.json",
+          "sha256": "318940a13a9c9b15d23f86b2d65213faea4c619749d8aa004842181515fdd38d"
+        }
+      ]
+    },
+    "110109": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110109.json",
+      "sha256": "6618ca2b1067334ddde2248dad657963f4c622a937593b535f2c9d574a5bc900",
+      "element_count": 5160,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110109_tile_0_0.json",
+          "sha256": "6474e29b19446712df2465541ad15204924377d1f7e940322582f3a835feaac2"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110109_tile_0_1.json",
+          "sha256": "7f2d1be3506f43677b2d47bfe662c55178c3ad303a49fb157664484725ba3a25"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110109_tile_1_0.json",
+          "sha256": "67c482fc555f01b2ab175fabc399ccecd1b7ec25c9dae07ce8baa30aee5f5ff1"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110109_tile_1_1.json",
+          "sha256": "ef015289cd36a8d4722b35083683569f50e27d234d5621acd324966974bce180"
+        }
+      ]
+    },
+    "110111": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110111.json",
+      "sha256": "3d15f6d8d1d66893f9f5652404b6749062b7a96ef2d8e40b58a99867c7093660",
+      "element_count": 9978,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110111_tile_0_0.json",
+          "sha256": "2f7692a550bcea362aced0fb0d4d9cb2ea87cf80ac568b8a8b14f6c70c523ceb"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110111_tile_0_1.json",
+          "sha256": "dd12d112f1b2655ea5d078a214ea2e1c9658233aea5a740fdef2734649f4d609"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110111_tile_1_0.json",
+          "sha256": "f8916429ec856989d94827b564cf006ad4e3ba5f20984ec51c775e66096a71e7"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110111_tile_1_1.json",
+          "sha256": "7cd9210b3c05ca01acbf87b5f0ad2182293cf01438e1d406799be578b1771584"
+        }
+      ]
+    },
+    "110112": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110112.json",
+      "sha256": "25f3fa942a6c440c7fa3b0452430019316e18cd519bacdfd5455db182bab36d5",
+      "element_count": 6715,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110112_tile_0_0.json",
+          "sha256": "1a8188f8f615bf57dd891b01c17133210e403bf82780a0621aee7206c20856ee"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110112_tile_0_1.json",
+          "sha256": "2332c13a9d750ef0e28ad45b83fbd3f911121ff32415fb27ab52da3035d787ab"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110112_tile_1_0.json",
+          "sha256": "c376cd441a2d35e36f40e80b4f1b9b630c79e9a237757657d8051c8a61e9f113"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110112_tile_1_1.json",
+          "sha256": "2c531b8fd20cd7076143a4f5d47edd4fe325a85e524d0f256c57326f7e4d119a"
+        }
+      ]
+    },
+    "110113": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110113.json",
+      "sha256": "abf013e4311dc9a160757a3ebff3a6c0cb4acaef5fbc60e8b0c87816c66c2065",
+      "element_count": 5307,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110113_tile_0_0.json",
+          "sha256": "0af1b77e061bceb176a5777568e608d7528e9ea69ac86016474ea919ac1536f0"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110113_tile_0_1.json",
+          "sha256": "d6133a9455b6ae13fc0ad0ad393ebcdf46d923e1ded57edfd25a0c953d3b9484"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110113_tile_1_0.json",
+          "sha256": "d3f823ed060d4487c4ca4542b8c1cd50af0220224835c6e19f982edc026d8a8e"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110113_tile_1_1.json",
+          "sha256": "0a6c2d8a89d63b8bb0fee842e04425efc700fd409c2a4f85e244343c80fb46f8"
+        }
+      ]
+    },
+    "110114": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110114.json",
+      "sha256": "549c23b60666758949fdc48f3d6fb385811bc3af70ac781cc227acf7a8f2f0d4",
+      "element_count": 10164,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110114_tile_0_0.json",
+          "sha256": "f4051775f0ee0dd668f61a8eda94be14748b71ef6b564b47fea6ded1ce384875"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110114_tile_0_1.json",
+          "sha256": "0153857009d4bca2092638b5695c23e3eb5605b48a9a16795892cf3c7a0b40df"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110114_tile_1_0.json",
+          "sha256": "4543a1913f162731d4c9041bc5040a3eb5bfad9947650c3924fbe9374798079b"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110114_tile_1_1.json",
+          "sha256": "da58a486a4c53648252a483e309e2475930a73c4f01aa414cbc266a9970eb8e5"
+        }
+      ]
+    },
+    "110115": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110115.json",
+      "sha256": "abf292336b3fe4674df73ba6de255d667c3146f65f065eec5ac38d048fa1fd6e",
+      "element_count": 6427,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110115_tile_0_0.json",
+          "sha256": "50f4d172fb417d1f30c2830be47c09fbdcc15e3a67879cf162248ca9ae1c7de0"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110115_tile_0_1.json",
+          "sha256": "dce65e60f717b69d7547cfcc2cdb24475b9e7c10bae5d690a4e22457b6de1435"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110115_tile_1_0.json",
+          "sha256": "d6de872c2663498d32ed200c54757d185bc30588c950c6429426ebbc0f7b68b5"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110115_tile_1_1.json",
+          "sha256": "972bbc222e8c6a48ea038d4cb427ad949e79e07085477ad3ddd67607ca5b7aa6"
+        }
+      ]
+    },
+    "110116": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110116.json",
+      "sha256": "a7851b88208d9e2b35c392ee5d4cc98721f6b24d17587f0270ec24d06f680fd5",
+      "element_count": 6581,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110116_tile_0_0.json",
+          "sha256": "365cac5ae07ced928461fe4f10e2911bddf9590c1243de66d52de6be5b5de191"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110116_tile_0_1.json",
+          "sha256": "b60858a3f3de3916f1638846d0a5dfb0ab0811590d9ac63913361e63d091c043"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110116_tile_1_0.json",
+          "sha256": "5c8cfa16f5113847851c60e12fce4be101669c7b183fdcd4695113c95870201f"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110116_tile_1_1.json",
+          "sha256": "dd0261da1339bb0c31196e60ef9d522d3c11fe4bc2bb49ce5da2afdedaa94515"
+        }
+      ]
+    },
+    "110117": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110117.json",
+      "sha256": "904e736f94dab4aca4c63eca74ba255030ed3ccd6921c66f08716f21a56db578",
+      "element_count": 729,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110117_tile_0_0.json",
+          "sha256": "1d7e1fe3b2714c53796f3aef5c8ce7bd134cc2aa26d7c4a51e7014b488adfdce"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110117_tile_0_1.json",
+          "sha256": "24d00f4cb837bf75b14013c6b6e444cbb8accdc288a25ff117a6f4bb25dd98bf"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110117_tile_1_0.json",
+          "sha256": "ffda751db3c4a7894f8dda1c742761c02dfd1a485245a59e838916010afe2538"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110117_tile_1_1.json",
+          "sha256": "ebe4a4204772c9a8adcc3223d32679719dd0b161a9195bbdf184b0f95b86a21c"
+        }
+      ]
+    },
+    "110118": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110118.json",
+      "sha256": "6c6e468b42a7ef30f70b627c12a55d178a88a17cfb129f07a35865006d6f61d6",
+      "element_count": 2563,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110118_tile_0_0.json",
+          "sha256": "55cd3991f21f6795febec04a1b2b4c258b0621b1913584d5249eb7915e15b058"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110118_tile_0_1.json",
+          "sha256": "a29e0bc493dafb75976a9c8c6541f24992575202441fff1fd84a8c974a7d667d"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110118_tile_1_0.json",
+          "sha256": "50784bd7dc777255ab0974e3c023e10a87af813d92e7fc1929e6c26fa4159992"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110118_tile_1_1.json",
+          "sha256": "1ccb59080913aef398f219904677a1cae9dcb5dbd8a29ac7b0dd54e659f6024f"
+        }
+      ]
+    },
+    "110119": {
+      "status": "complete",
+      "file": "historical\\BJ_20240519\\osm_poi_110119.json",
+      "sha256": "df8d5fbc4f70a40b524e054da11a844313b81ce41aec37c363f8d01e231d2ffc",
+      "element_count": 5186,
+      "query_date": "2024-05-18T00:00:00Z",
+      "merged_from_tiles": [
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110119_tile_0_0.json",
+          "sha256": "e86539cf7076477e43d95eda503b15fe76c1d5746fa816c4975c5725373b5eec"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110119_tile_0_1.json",
+          "sha256": "96ae43c84b781892af6ab770ad14c26bea16130104f3400937f445ba0a3a7841"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110119_tile_1_0.json",
+          "sha256": "2881ac4962d89fd1df39039241d68d2e491b31ed699f965e1223c137a3ff7da4"
+        },
+        {
+          "file": "historical\\BJ_20240519\\osm_poi_110119_tile_1_1.json",
+          "sha256": "c4abd862bd5382f5da768f2de430042536704791752554aa120bf8bcda02ba52"
+        }
+      ]
+    }
+  },
+  "poi_updated_at": "2026-11-11T19:15:26.104504+00:00",
+  "poi_total_elements": 140546
+}

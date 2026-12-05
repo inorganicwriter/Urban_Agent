@@ -1,0 +1,19 @@
+{
+  "active_grid_gate": "hourly mean >=80%, each 15-minute timestep >=50%, no zero rows or imputation",
+  "station_observations": "noaa_54511099999_single_airport_station_not_district_complete",
+  "event_rainfall_summary": "unavailable",
+  "spatial_mapping": "district_boundary_area_intersection_with_approximate_500m_squares",
+  "selection_bias": [
+    "inflow_top10p_contains_5853_of_61840_coordinate_grids",
+    "od_top30k_contains_29999_pairs_and_is_not_a_complete_citywide_od_sample"
+  ],
+  "od_status": "observed_gaode_od_top30k",
+  "physical_impacts_status": "authorization_required",
+  "impact_coverage": "unavailable",
+  "official_forecast_status": "authorization_required",
+  "model_forecast_status": "cma_grapes_series_registered_exact_initialization_unavailable",
+  "mobility_provenance_status": "verified",
+  "full_analysis_window_within_od_coverage": true,
+  "gravity_od_fallback": false,
+  "post_event_od_use": "evaluation_only"
+}

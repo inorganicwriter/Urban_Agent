@@ -1,0 +1,48 @@
+{
+  "event_id": "BJ_20240410_NON_EVENT_CONTROL",
+  "city_name": "Beijing",
+  "hazard_type": "rainstorm",
+  "start_time": "2024-04-10T09:00:00+08:00",
+  "end_time": "2024-04-11T03:00:00+08:00",
+  "forecast_available_time": "2024-04-08T09:00:00+08:00",
+  "lead_time_hours": 12,
+  "baseline_window_hours": 24,
+  "duration_hours": 18,
+  "total_hours": 114,
+  "event_start_hour": 48,
+  "peak_intensity": 0.0,
+  "hazard_distribution": null,
+  "hazard_forecast_source": "Open-Meteo historical weather for non-event reference",
+  "hazard_forecast_available_time": "2026-11-17T18:37:54.126398+00:00",
+  "forecast_source": "Non-event reference; no disaster warning input",
+  "role": "calibration",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "input_mode": "observed_hindcast",
+  "validation_scope": "non_event_control",
+  "require_observed_od": true,
+  "component_provenance": {
+    "mobility": {
+      "data_kind": "observed",
+      "status": "verified"
+    },
+    "od": {
+      "data_kind": "observed",
+      "status": "verified",
+      "full_analysis_window": true,
+      "post_event_use": "evaluation_only"
+    },
+    "weather": {
+      "data_kind": "observed",
+      "mode": "observed_hindcast"
+    },
+    "physical_impacts": {
+      "status": "not_applicable_non_event_reference"
+    }
+  },
+  "control_semantics": {
+    "description": "Ordinary reference window without a registered disaster warning; not a zero-impact observation.",
+    "city_mean_precipitation_mm_48h": 3.0124999999999997,
+    "holiday_overlaps": []
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "event_id": "BJ_20240423_RAIN_HINDCAST",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "is_verified_observed": true,
+  "source_name": "Internal Gaode aggregates + Open-Meteo Historical/ERA5 + NOAA ISD airport station",
+  "source_url": "https://archive-api.open-meteo.com/v1/archive",
+  "dataset_id": "BJ-GAODE-GRID500-20230901-20240711",
+  "license": "Internal research use only; redistribution prohibited; Open-Meteo CC BY 4.0; NOAA public data",
+  "retrieved_at": "2026-11-14T12:50:16.248073+00:00",
+  "aggregation_method": "Stream 15-minute HDF5 rows; require hourly mean active-grid ratio >=80% and each timestep >=50% without imputation; sum four interval counts to hourly values; aggregate grids and OD pairs to 16 districts using district-boundary area-intersection weights with nearest-centroid fallback for 28 boundary-edge grids.; hourly Open-Meteo district point series; NOAA single-station UTC hourly observations",
+  "raw_file_checksums": {
+    "inflow.h5": "2129e63d9a58b6f8f091625c33d865c1ee76c7761f617e2d7a803e07d8e9d609",
+    "od.h5": "6c9507a10df6312724e973443d74539a286a7c66b3e30618003801733bda5245",
+    "noaa_54511099999_2024.csv": "1c48606ab834366630540514a37769c063ef79b4a41d0634026d99efe4539c3e",
+    "wind_blue_cancellation_20240423.html": "edf33132d748ac5effa9d251cab8b53ea4c424916e641434fd6903bf4a844b2c",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110101.json": "88c5dfc36b91b3bd8b76a295858bbf68b8d67f32446a1c7f06c54d804665105c",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110102.json": "8b26a454ad338326ab403c4acbe0ed14e1fa5ee97112680d969ef2846bd5eb73",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110105.json": "ed89f39a8d5da99845686b40dd956e041a046b6adb2a4e9116c38ae9334ac4ea",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110106.json": "370bfe49887236d06fe85a620bce20880a183f8f61bfb11b6c4abcd5574f5812",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110107.json": "90d610d5991309c6fd7a4481a23a35d30b396d502ae1f9aafa9f3ec217583757",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110108.json": "5eebcd628ab54f13cca0c836e9b63c0388e48a499e975c25f558944bc0f544b1",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110109.json": "2ae903d3457928921f7ee31af4653767bdb3d14d6a28976c244ec643ba872b92",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110111.json": "75765440ccdb20dba84a9e6f25e968310958a0f1f14eb68a1f341959ac2e6092",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110112.json": "fb2e24fd3388ebe0d9043882597d552fe4e6f596d60651e2d631b2052d7d49fb",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110113.json": "9dc6a57af1435c13e77ae30cc9fd6470b9b495e57c5959c45e28505431cd1c9c",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110114.json": "15ef3cb7259141e8fa36c6456c6e45b20cb318e40c6bf343ffae0fa2dccc9c07",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110115.json": "6a050b35d967d4a0d741f50228be5a06dc2c0d19edf586bba324a3da43a7c347",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110116.json": "5bbcd16a4b3df3ba75d24bb9ec2d4b7a664c068ef778f96a05b647a21f110d5d",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110117.json": "462e173c1af160d6a3c12f1ca55236e95483164669ecb7381a9f45216c09b70a",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110118.json": "f69c9876390ee51c5d31021a4a259a3c3688fcaf291c08e5e02cfd77ff10ea64",
+    "forecast_cma_grapes_BJ_20240423_RAIN_HINDCAST_110119.json": "cb196376d90fc3f812dc5b420b68df33e97d35419f737e450f4754ce9307fa6c"
+  },
+  "checksums": {
+    "event.json": "bfc5d208c762708b464ce60ce473d7a62e20d8aa1fc0fb19a7648d967ba20686",
+    "zones.csv": "72fb96d1002de887c185dc8f9a59db758e77796d25402e777f1b0ec0b0842716",
+    "activity.csv": "31a8bcd5e96408040f2eaca044553a7ef1742df3745179d2b7a62cac370ecc92",
+    "weather.csv": "de289c4fea719d2a012e32bbd19ab71824cf2bf1648f9a7d7dd3a849c861b076",
+    "station_weather.csv": "fedf7fd26bfa6a1eb10ca6e2f9154ddfd22657f47cfb82e0e753fbc2149f1b79",
+    "model_forecast_weather.csv": "a37fef0d9049e37936ac55cccbd535ee4ba87d636cd764c4e53ee9b156f96b96",
+    "od.csv": "51b83a9cb47a23eeb0097e0733e0e984d4738c9f867d6913e1b4a50d01f8e9b8"
+  },
+  "validation_scope": "od_mobility_hindcast",
+  "component_provenance": {
+    "mobility": {
+      "data_kind": "observed",
+      "status": "verified"
+    },
+    "od": {
+      "data_kind": "observed",
+      "status": "verified",
+      "full_analysis_window": true,
+      "post_event_use": "evaluation_only"
+    },
+    "weather": {
+      "data_kind": "observed",
+      "mode": "observed_hindcast",
+      "coverage": "complete_event_window"
+    },
+    "physical_impacts": {
+      "status": "unavailable",
+      "participates_in_prediction": false
+    },
+    "static_context": {
+      "status": "current_coverage_limited"
+    }
+  }
+}

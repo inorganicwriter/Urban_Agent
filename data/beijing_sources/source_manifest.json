@@ -1,0 +1,83 @@
+{
+  "local_files": {
+    "beijing_districts_datav.geojson": "7a333e5737d1e69a7e90400874ec908d5cb5c6a8d8efead24c0f137345054d95",
+    "worldpop_chn_2023_100m.tif": "e87729aafe4f2f43fd114e4aeb1d4cc169568841645b375c21817b554b35ff9d",
+    "worldpop_chn_2024_100m.tif": "91ae800a8f2ffdeb17c5ace2e9dda2603fa4f5f80380c5e2b201017a6f2622d1",
+    "beijing_geofabrik.osm.pbf": "ec9ef4ad94e101b75020264f138f6f6f9448808956a0446c1378b27a78463141",
+    "china-latest.osm.pbf": "5271ec445dd04b5d3da5b32ece4b08324382f415d86b79019be912aea8c0ad99",
+    "54511099999_2024.csv": "1c48606ab834366630540514a37769c063ef79b4a41d0634026d99efe4539c3e",
+    "Copernicus_DSM_COG_10_N39_00_E115_00_DEM.tif": "bd94623864307bb8f3214ede27b88682d2af8df2ec7a5e241f837cbca578a1e7",
+    "Copernicus_DSM_COG_10_N39_00_E116_00_DEM.tif": "561107eb43ee1ef26056d0689bcacb8050ef45699c1d4145d5377469a693b75a",
+    "Copernicus_DSM_COG_10_N39_00_E117_00_DEM.tif": "488afcd9e8b3a373e3ef9c4dc6a721a05a4f7302999ae3543c444aaaf0a1baba",
+    "Copernicus_DSM_COG_10_N40_00_E115_00_DEM.tif": "f66228510a4c8a902dabc81acf1aaa21ad114dcef80bab353fd4d6cfaa712119",
+    "Copernicus_DSM_COG_10_N40_00_E116_00_DEM.tif": "e1f33db5ab07cb6ee5d3fbba83da030cb4156f8be5e0b2cb84744919fef7527e",
+    "Copernicus_DSM_COG_10_N40_00_E117_00_DEM.tif": "8c32286acb98afa3a386d5b95ec4c26d8945f2b125b99a14d01fad48fbb73abe",
+    "Copernicus_DSM_COG_10_N41_00_E115_00_DEM.tif": "87a1d6e73a00ae31445859049a1cef8fe45892ff0ff968a664b9c980ee86bf3c",
+    "Copernicus_DSM_COG_10_N41_00_E116_00_DEM.tif": "e5dd4322634edb1b5141f666cbbcd2acb9f0063d11c34a803430db3a1ba14eb0",
+    "Copernicus_DSM_COG_10_N41_00_E117_00_DEM.tif": "77504685bf89c93f762ad7c638c1e546b61300e77aeda81f379ee69d62c310c7"
+  },
+  "worldpop": {
+    "url": "https://data.humdata.org/dataset/worldpop-population-counts-2015-2030-chn",
+    "release": "Global2 R2025A v1 alpha",
+    "resolution": "100m",
+    "crs": "EPSG:4326",
+    "data_kind": "modeled_estimate",
+    "doi": "10.5258/SOTON/WP00839"
+  },
+  "boundaries": {
+    "url": "https://geo.datav.aliyun.com/areas_v3/bound/110000_full.json",
+    "data_kind": "public_boundary_terms_pending"
+  },
+  "osm": {
+    "url": "https://www.openstreetmap.org/copyright",
+    "download_url": "https://download.geofabrik.de/asia/china/beijing-latest.osm.pbf",
+    "fallback_download_url": "https://download.geofabrik.de/asia/china-latest.osm.pbf",
+    "license": "ODbL-1.0",
+    "snapshot": "current_not_historical",
+    "snapshot_metadata": {
+      "osmosis_replication_timestamp": "2026-10-27T21:23:59Z",
+      "osmosis_replication_sequence_number": "827",
+      "osmosis_replication_base_url": "https://download.geofabrik.de/asia/china/beijing-updates"
+    },
+    "data_kind": "osm_coverage_limited"
+  },
+  "dem": {
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/",
+    "resolution": "30m",
+    "data_kind": "observed_elevation_model"
+  },
+  "weather": {
+    "url": "https://archive-api.open-meteo.com/v1/archive",
+    "input_mode": "observed_hindcast",
+    "data_kind": "reanalysis_observed_weather",
+    "station_observations": "data/beijing_sources/noaa_hourly.json"
+  },
+  "official_sources": "data/beijing_sources/official_sources.json",
+  "gdp": {
+    "registry": "data/beijing_sources/gdp_2023.json",
+    "year": 2023,
+    "official_districts": 16,
+    "secondary_unverified_districts": 0
+  },
+  "research_assets": {
+    "loader": "urban_resilience.data.beijing_research_assets",
+    "inventory": "data/beijing_sources/research_asset_inventory.json",
+    "water_yearbook": "data/beijing_sources/water_yearbook_2024.json",
+    "district_rainwater": "data/beijing_sources/water_yearbook_2024_district_rainwater.csv",
+    "flood_risk_maps": "data/beijing_sources/flood_risk_maps.json",
+    "reliable_news": "data/beijing_sources/reliable_news_event_records.json",
+    "quantitative_forecasts": "data/beijing_sources/quantitative_forecasts.json",
+    "holiday_calendar": "data/beijing_sources/holiday_calendar.json",
+    "agentic_scenarios": "data/beijing_sources/agentic_scenario_registry.json",
+    "historical_osm": [
+      "data/beijing_sources/raw/historical_osm_20240422.json",
+      "data/beijing_sources/raw/historical_osm_20240519.json",
+      "data/beijing_sources/raw/historical_osm_20240621.json"
+    ],
+    "usage_constraints": {
+      "rainwater": "not_drainage_capacity",
+      "flood_risk_maps": "background_not_event_impacts",
+      "post_event_news_and_od": "evaluation_only"
+    }
+  }
+}

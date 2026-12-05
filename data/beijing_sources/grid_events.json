@@ -1,0 +1,339 @@
+{
+  "selection": "weather only: ERA5-Land lattice point daily >= 25 mm or city-mean daily >= 10 mm; shock = first..last hour with city-mean >= 0.3 mm/h; mobility never consulted",
+  "precip_source": "Open-Meteo archive, models=ecmwf_ifs, hourly precipitation, 2023-08-25..2024-07-11",
+  "caveat": "ERA5-Land smooths convective rain; station totals can be several times higher.",
+  "events": [
+    {
+      "event_id": "BJGRID_20230908_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2023-09-08T17:00:00+08:00",
+      "shock_end": "2023-09-09T22:00:00+08:00",
+      "shock_hours": 29,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          40.5
+        ],
+        "max_point_daily_mm": [
+          99.7
+        ],
+        "peak_city_hourly_mm": 4.99,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 5,
+        "eligible": true
+      }
+    },
+    {
+      "event_id": "BJGRID_20230917_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2023-09-17T11:00:00+08:00",
+      "shock_end": "2023-09-17T22:00:00+08:00",
+      "shock_hours": 11,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          8.0
+        ],
+        "max_point_daily_mm": [
+          44.3
+        ],
+        "peak_city_hourly_mm": 1.1,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 7,
+        "eligible": true
+      }
+    },
+    {
+      "event_id": "BJGRID_20240410_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-04-10T11:00:00+08:00",
+      "shock_end": "2024-04-10T14:00:00+08:00",
+      "shock_hours": 3,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          3.0
+        ],
+        "max_point_daily_mm": [
+          38.0
+        ],
+        "peak_city_hourly_mm": 0.5,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": false,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [
+          "2024-04-08T00:00:00+08:00"
+        ],
+        "clean_reference_weeks": 8,
+        "eligible": false
+      }
+    },
+    {
+      "event_id": "BJGRID_20240422_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-04-22T19:00:00+08:00",
+      "shock_end": "2024-04-23T09:00:00+08:00",
+      "shock_hours": 14,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          5.6,
+          10.6
+        ],
+        "max_point_daily_mm": [
+          25.6,
+          38.6
+        ],
+        "peak_city_hourly_mm": 1.47,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": false,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [
+          "2024-04-08T00:00:00+08:00"
+        ],
+        "clean_reference_weeks": 4,
+        "eligible": false
+      }
+    },
+    {
+      "event_id": "BJGRID_20240519_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-05-19T09:00:00+08:00",
+      "shock_end": "2024-05-19T12:00:00+08:00",
+      "shock_hours": 3,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          9.4
+        ],
+        "max_point_daily_mm": [
+          51.6
+        ],
+        "peak_city_hourly_mm": 4.02,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 6,
+        "eligible": true
+      }
+    },
+    {
+      "event_id": "BJGRID_20240524_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-05-24T23:00:00+08:00",
+      "shock_end": "2024-05-25T17:00:00+08:00",
+      "shock_hours": 18,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          3.6,
+          12.1
+        ],
+        "max_point_daily_mm": [
+          39.3,
+          34.6
+        ],
+        "peak_city_hourly_mm": 1.4,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 4,
+        "eligible": true
+      }
+    },
+    {
+      "event_id": "BJGRID_20240607_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-06-07T03:00:00+08:00",
+      "shock_end": "2024-06-07T16:00:00+08:00",
+      "shock_hours": 13,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          14.1
+        ],
+        "max_point_daily_mm": [
+          33.6
+        ],
+        "peak_city_hourly_mm": 2.21,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": true,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 2,
+        "eligible": false
+      }
+    },
+    {
+      "event_id": "BJGRID_20240629_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-06-29T12:00:00+08:00",
+      "shock_end": "2024-06-30T01:00:00+08:00",
+      "shock_hours": 13,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          9.0
+        ],
+        "max_point_daily_mm": [
+          27.1
+        ],
+        "peak_city_hourly_mm": 2.9,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 1,
+        "eligible": false
+      }
+    },
+    {
+      "event_id": "BJGRID_20240701_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-07-01T01:00:00+08:00",
+      "shock_end": "2024-07-01T22:00:00+08:00",
+      "shock_hours": 21,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          7.3
+        ],
+        "max_point_daily_mm": [
+          29.0
+        ],
+        "peak_city_hourly_mm": 1.48,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": true,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [],
+        "clean_reference_weeks": 2,
+        "eligible": false
+      }
+    },
+    {
+      "event_id": "BJGRID_20240705_RAIN",
+      "hazard_type": "rainstorm",
+      "onset": "2024-07-05T21:00:00+08:00",
+      "shock_end": "2024-07-08T01:00:00+08:00",
+      "shock_hours": 52,
+      "pre_hours": 24,
+      "horizon_hours": 48,
+      "notes": {
+        "city_daily_mm": [
+          2.3,
+          5.3
+        ],
+        "max_point_daily_mm": [
+          39.6,
+          38.2
+        ],
+        "peak_city_hourly_mm": 1.77,
+        "rule": {
+          "point_daily_mm": 25.0,
+          "city_daily_mm": 10.0,
+          "hourly_mm": 0.3,
+          "min_shock_hours": 3
+        }
+      },
+      "flags": {
+        "window_in_panel": true,
+        "window_all_valid": false,
+        "holiday_overlap_or_adjacent": false,
+        "registry_excluded_overlap": [
+          "2024-07-08T00:00:00+08:00"
+        ],
+        "clean_reference_weeks": 0,
+        "eligible": false
+      }
+    }
+  ]
+}

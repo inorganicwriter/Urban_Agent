@@ -1,0 +1,97 @@
+{
+  "dataset_id": "BJ-GAODE-GRID500-20230901-20240711",
+  "city_name": "Beijing",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "source_name": "Gaode active-user inflow and OD aggregates (internal research copy)",
+  "license": "Internal research use only; redistribution prohibited",
+  "authorization_contact": "@王正鸿",
+  "timestamp_timezone": "Asia/Shanghai",
+  "timezone_confirmation": "confirmed_by_data_owner",
+  "activity_unit": "persons_per_15min_interval",
+  "coordinate_reference": "GCJ-02",
+  "metadata_confirmed_by": "data_owner_user_instruction",
+  "metadata_confirmed_at": "2026-11-12",
+  "spatial_mapping": "nearest_district_centroid_approximation",
+  "selection_bias": [
+    "inflow_top10p_contains_5853_of_61840_coordinate_grids",
+    "od_top30k_contains_29999_pairs_and_is_not_a_complete_citywide_od_sample"
+  ],
+  "files": {
+    "archive": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid.7z",
+      "sha256": "181f1b9dab983d8a0dae8285d66f0114f3039a6a4924df84e144547e8b3101c9"
+    },
+    "inflow": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_inflow_top10p.h5",
+      "sha256": "2129e63d9a58b6f8f091625c33d865c1ee76c7761f617e2d7a803e07d8e9d609",
+      "hdf_group": "df",
+      "rows": 30145,
+      "columns": 5853,
+      "start_time": "2023-09-01T00:00:00+08:00",
+      "end_time": "2024-07-11T00:00:00+08:00",
+      "time_resolution_minutes": 15
+    },
+    "od": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_od_top30k.h5",
+      "sha256": "6c9507a10df6312724e973443d74539a286a7c66b3e30618003801733bda5245",
+      "hdf_group": "t",
+      "rows": 14592,
+      "columns": 29999,
+      "start_time": "2024-01-01T00:00:00+08:00",
+      "end_time": "2024-05-31T23:45:00+08:00",
+      "time_resolution_minutes": 15,
+      "pairs_missing_coordinates": 47
+    },
+    "coordinates": {
+      "path": "北京市500m网格流入量及OD汇总数据/beijing_grid500_coordinate.txt",
+      "sha256": "62ccb4d04b22f90299c44288db264165220caf034fe2cdf0491af12c6615145f",
+      "rows": 61840
+    }
+  },
+  "time_resolution_minutes": 15,
+  "embedded_metadata_audit": {
+    "inflow_time_frequency": "hdf_axis1_embedded_15min_frequency_verified",
+    "od_time_frequency": "hdf_axis1_embedded_15min_frequency_verified",
+    "timezone": "not_embedded_confirmed_by_data_owner_as_Asia_Shanghai",
+    "activity_unit": "not_embedded_confirmed_by_data_owner_as_persons_per_interval",
+    "coordinate_reference": "not_embedded_confirmed_by_data_owner_as_GCJ_02"
+  },
+  "hourly_aggregation": "sum_person_interval_counts_to_hourly_person_count",
+  "quality_gate": {
+    "minimum_hourly_active_grid_ratio": 0.80,
+    "minimum_timestep_active_grid_ratio": 0.50,
+    "reject_any_failed_timestep": true,
+    "allow_imputation": false,
+    "invalid_value_rule": "negative_nonfinite_and_missing_cells_marked_missing_and_excluded_without_imputation",
+    "invalid_timestamp_rule": "abnormal_noncontiguous_or_out_of_range_timestamps_marked_missing_and_window_excluded",
+    "excluded_intervals": [
+      {
+        "start": "2023-12-20T00:00:00+08:00",
+        "end": "2023-12-31T23:59:59+08:00",
+        "reason": "active_grid_count_collapsed"
+      },
+      {
+        "start": "2024-04-08T00:00:00+08:00",
+        "end": "2024-05-15T23:59:59+08:00",
+        "reason": "citywide_uniform_level_shift_collection_artifact",
+        "evidence": "Every day (weekdays, weekends, Labour Day alike) at 22-29M persons vs 40-45M normal weekdays; weekday hourly shape kept but scaled 0.45-0.70 in every hour and every district (0.63-0.70); detected by urban_resilience.grid.build.detect_weekday_level_shifts (25 weekdays, median ratio 0.655).",
+        "decided_by": "research lead, 2026-11-20"
+      },
+      {
+        "start": "2024-07-08T00:00:00+08:00",
+        "end": "2024-07-11T00:00:00+08:00",
+        "reason": "active_grid_count_collapsed_and_final_zero_rows"
+      }
+    ]
+  },
+  "analysis_window": {
+    "start_datetime": "2024-03-24T05:00:00+08:00",
+    "event_start_hour": 48,
+    "total_hours": 120,
+    "duration_hours": 18,
+    "hazard_input_mode": "synthetic_scenario",
+    "note": "Selected for mobility quality only; not a verified historical disaster window."
+  },
+  "aggregation_method": "Stream 15-minute HDF5 rows; require hourly mean active-grid ratio >=80% and each timestep >=50% without imputation; sum four interval counts to hourly values; aggregate grids and OD pairs to 16 districts using district-boundary area-intersection weights with nearest-centroid fallback for 28 boundary-edge grids."
+}

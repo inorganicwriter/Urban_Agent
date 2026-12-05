@@ -1,0 +1,9 @@
+{
+  "forecast_source_verified": true,
+  "forecast_available_time": "2024-06-16T17:00:00+08:00",
+  "forecast_url": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/tzxx/202406/t20240616_3713672.html",
+  "mobility_provenance_status": "unverified",
+  "hazard_distribution": null,
+  "hazard_intensity_source": "explicit_synthetic_warning_scenario_not_official_measurement",
+  "note": "Official warning timestamp and text are used; peak intensity is an explicit synthetic scenario parameter, not an official observation; no post-event weather is used as ex-ante forcing."
+}

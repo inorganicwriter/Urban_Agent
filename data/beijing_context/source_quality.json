@@ -1,0 +1,39 @@
+{
+  "district_count": 16,
+  "grid_mapping_rows": 64212,
+  "mapped_grid_count": 61812,
+  "unmapped_grid_count": 28,
+  "worldpop_status": "r2025a_alpha_modeled_estimate",
+  "osm_status": "current_coverage_limited_not_historical_snapshot",
+  "historical_osm_registry": "data/beijing_sources/raw/historical_osm_20240519.json",
+  "historical_osm_registries": [
+    "data/beijing_sources/raw/historical_osm_20240519.json",
+    "data/beijing_sources/raw/historical_osm_20240621.json"
+  ],
+  "historical_osm_status": "20240519_and_20240621_roads_poi_complete_16_districts_not_used_in_current_scenario",
+  "osm_snapshot": {
+    "osmosis_replication_timestamp": "2026-10-27T21:23:59Z",
+    "osmosis_replication_sequence_number": "827",
+    "osmosis_replication_base_url": "https://download.geofabrik.de/asia/china/beijing-updates"
+  },
+  "osm_zero_poi_districts": [],
+  "osm_zero_road_districts": [],
+  "mobility_status": "observed_verified_top10p_inflow_top30k_od_full_inflow_quality_blocked",
+  "mobility_source_registry": "data/AI_Resilience/beijing_mobility_sources.json",
+  "gdp_status": "official_16_secondary_unverified_0",
+  "gdp_registry": "data/beijing_sources/gdp_2023.json",
+  "station_observation_status": "noaa_single_airport_station_registered_not_district_complete",
+  "rainfall_open_data_status": "metadata_registered_download_requires_registered_account",
+  "water_yearbook_registry": "data/beijing_sources/water_yearbook_2024.json",
+  "water_yearbook_status": "official_2020_2024_precipitation_drainage_and_monitoring_statistics_registered",
+  "event_rainfall_summary_registry": "data/beijing_sources/event_rainfall_summaries.json",
+  "event_rainfall_summary_status": "20240519_city_mean_and_miyun_max_registered_not_hourly_or_district_complete",
+  "flood_risk_map_registry": "data/beijing_sources/flood_risk_maps.json",
+  "flood_risk_map_status": "official_2022_2024_maps_registered_not_event_impacts_or_drainage_capacity",
+  "drainage_status": "official_city_aggregate_metrics_registered_district_capacity_unavailable",
+  "reliable_news_registry": "data/beijing_sources/reliable_news_event_records.json",
+  "physical_impacts_status": "media_corroborated_incident_and_reliable_news_records_not_citywide_complete",
+  "official_warning_status": "public_ex_ante_warnings_registered",
+  "quantitative_forecast_registry": "data/beijing_sources/quantitative_forecasts.json",
+  "official_forecast_status": "quantitative_warnings_registered_grid_forecast_products_unavailable"
+}

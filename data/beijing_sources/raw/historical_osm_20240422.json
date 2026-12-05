@@ -1,0 +1,208 @@
+{
+  "event_id": "BJ_20240423_RAIN_HINDCAST",
+  "query_date": "2024-04-22T00:00:00Z",
+  "source": "OpenStreetMap via Overpass API historical queries",
+  "license": "ODbL-1.0",
+  "road_status": "complete_16_districts",
+  "poi_status": "complete_16_districts",
+  "roads": {
+    "110101": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110101.json",
+      "sha256": "49217fb3b6a6c38af91de042914131f61b468d2c9a3b8e49dbb88c6547ece3d6",
+      "element_count": 14352
+    },
+    "110102": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110102.json",
+      "sha256": "f75944e9edf75f6585c9911125f8e66a5f57de45436888a68341c35552cab9cf",
+      "element_count": 15004
+    },
+    "110105": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110105.json",
+      "sha256": "ff823d189ee353268216f0a1c37a9b496b37fae8d657a3ac188788698962e111",
+      "element_count": 47176
+    },
+    "110106": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110106.json",
+      "sha256": "50bf000e50018d7cd2c86d8b3e9d37302a68c8d8d4f42ee98aaad2324fdbc3c9",
+      "element_count": 34566
+    },
+    "110107": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110107.json",
+      "sha256": "3990b350e77accb4338111b49415d5094261089ca4e612deecad4b535b16ab40",
+      "element_count": 3165
+    },
+    "110108": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110108.json",
+      "sha256": "a39f41b4cbf8d660eaac0ceeabbc59a41f358bc15802ab192934885187c34e3d",
+      "element_count": 53434
+    },
+    "110109": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110109.json",
+      "sha256": "021e28818283ee54963ce4817f08f6ee2c643c9083e15af36f3ff8792c6b4f9d",
+      "element_count": 4705
+    },
+    "110111": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110111.json",
+      "sha256": "fd58bf8a556bdb9619c3dfd07a832f36f486788f895b616805be4d7a4b0006b2",
+      "element_count": 54295
+    },
+    "110112": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110112.json",
+      "sha256": "4524ee378e2ba2e578e6f3f71afed73cc2496b4595955a7aaa9412711f2f97c2",
+      "element_count": 4536
+    },
+    "110113": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110113.json",
+      "sha256": "271e3b19a5c4ce1133757f06ec71a4b26481d70f911a9796362e0ac70f2807d1",
+      "element_count": 15794
+    },
+    "110114": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110114.json",
+      "sha256": "4109526452bbb6e9847df5ad7713af0369763dce0bfb87f4d8c125585c1347d9",
+      "element_count": 2687
+    },
+    "110115": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110115.json",
+      "sha256": "deaf7120b347f0ee34af298c4671821fd041fdb6f04be74814bf9ee4418a5a03",
+      "element_count": 35522
+    },
+    "110116": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110116.json",
+      "sha256": "bc7ee0b6249caf593c1cd16b8726ef6657e8e86b9d82b0138359123ed359c088",
+      "element_count": 16535
+    },
+    "110117": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110117.json",
+      "sha256": "fef2bdf7d6f68d46204b2a35b83d33990b0a1bc1b42d65555e611c75fcb19435",
+      "element_count": 720
+    },
+    "110118": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110118.json",
+      "sha256": "311a3a741bf8b56085183d8af2b91630dd8f5813a002ba741150fadbcff8da59",
+      "element_count": 16394
+    },
+    "110119": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_roads_110119.json",
+      "sha256": "4edcda0978ca95a01fbd48f5d852df4048e67f6f0077987048f37f72e233271f",
+      "element_count": 19530
+    }
+  },
+  "pois": {
+    "110101": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110101.json",
+      "sha256": "385235eb1cfdbf56c8c94b864da56149a8469c23e930161fab7274c049033d12",
+      "element_count": 9377
+    },
+    "110102": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110102.json",
+      "sha256": "896b4b6d3b03827f08fdc5daa952056a1c900e3dc0f889da8f2fe289c50f5c4a",
+      "element_count": 8336
+    },
+    "110105": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110105.json",
+      "sha256": "ab5b14025deb987025e4e0b45d9c1e492dec3a089f2ec3ec434fc51eb91b5709",
+      "element_count": 25237
+    },
+    "110106": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110106.json",
+      "sha256": "8cbee182d565a5e2bb9a225654b0370b85d0af491dbe83f3d88586c39f045c06",
+      "element_count": 12156
+    },
+    "110107": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110107.json",
+      "sha256": "ce9b95a5535c8bf789d8726d006f2f00c89aff08d7f8cb0bd437a02722576b64",
+      "element_count": 682
+    },
+    "110108": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110108.json",
+      "sha256": "f03b5755306dd6bbb47a4fc4f2e6141f5cf47a14bf58e3efc31368a6d8799de1",
+      "element_count": 21933
+    },
+    "110109": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110109.json",
+      "sha256": "18dfc4ddea30443c58b085a0e1e9232b86a6a5af7eb0801307e9eb1c4c16c720",
+      "element_count": 5089
+    },
+    "110111": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110111.json",
+      "sha256": "92bb9697f6edba5220e5498300d6fe00a74ea930097789b3b8245820f3246aa3",
+      "element_count": 9752
+    },
+    "110112": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110112.json",
+      "sha256": "7fb612db29b0be6beb585703bab0202d82e816c8c053b9444a8ad3acfccb4464",
+      "element_count": 5918
+    },
+    "110113": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110113.json",
+      "sha256": "e3820ed49c4d0c85d5b39cadcf9b36ff34f44d3ab5e8d4c6864d335774415240",
+      "element_count": 5210
+    },
+    "110114": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110114.json",
+      "sha256": "34527530aadc63e9b5b15b7ed361e139c2f6b3f73ca6f9322b4ee8b52ddeb98e",
+      "element_count": 10040
+    },
+    "110115": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110115.json",
+      "sha256": "cde9534b92cb8a02d09d435648123c4bc091ac597048233e285951f6cd578cbe",
+      "element_count": 6180
+    },
+    "110116": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110116.json",
+      "sha256": "ed485a560f9bab6529ad4e81fabc412e9fc98ef24ae0318d1d006613b64d8259",
+      "element_count": 761
+    },
+    "110117": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110117.json",
+      "sha256": "464a4c85f4d6f4531f318e013096c559259bce17853a64050962222582a7b58f",
+      "element_count": 729
+    },
+    "110118": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110118.json",
+      "sha256": "5811377a54b040923fd62fbacc2ca26d8b3acd50062690a39e152554fa58f732",
+      "element_count": 118
+    },
+    "110119": {
+      "status": "complete",
+      "file": "historical\\BJ_20240423_RAIN_HINDCAST\\osm_poi_110119.json",
+      "sha256": "e707f91e03dd537b4cf031469d8991af126f1c5e0688bbe5e6f0af47dc0de707",
+      "element_count": 960
+    }
+  },
+  "limitations": [
+    "Downloaded in district tiles and deduplicated by element type and id",
+    "Road lengths are clipped to district boundaries during context construction"
+  ]
+}

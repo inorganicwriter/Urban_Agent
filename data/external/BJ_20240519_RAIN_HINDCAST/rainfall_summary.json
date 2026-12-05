@@ -1,0 +1,15 @@
+{
+  "event_id": "BJ_20240519_RAIN_HINDCAST",
+  "source_key": "rainfall_summary_20240519",
+  "source_url": "https://e.weather.com.cn/news/2024/05/3756673.shtml",
+  "local_file": "raw/official/rainfall_summary_20240519_weather.html",
+  "sha256": "afe171bb9bc636b0cedd9ff011f793cac01222bf6f14ba4825ebe4223d6124f4",
+  "observation_end": "2024-05-19T05:00:00+08:00",
+  "city_mean_precipitation_mm": 1.4,
+  "maximum_precipitation_mm": 45.3,
+  "maximum_station_name": "冶仙塔",
+  "maximum_district_id": "BJ_MIYUN",
+  "data_kind": "observed_event_summary",
+  "provenance_status": "official_media_report_not_raw_station_record",
+  "limitations": "仅有截至05时的汇总值；无完整起止时间、逐时序列和测站坐标，不得插值或扩展为16区雨量。"
+}

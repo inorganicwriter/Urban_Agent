@@ -1,0 +1,42 @@
+{
+  "event_id": "BJ_20240525_RAIN_HINDCAST",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "is_verified_observed": true,
+  "source_name": "Internal Gaode aggregates + Open-Meteo Historical/ERA5 + NOAA ISD airport station",
+  "source_url": "https://archive-api.open-meteo.com/v1/archive",
+  "dataset_id": "BJ-GAODE-GRID500-20230901-20240711",
+  "license": "Internal research use only; redistribution prohibited; Open-Meteo CC BY 4.0; NOAA public data",
+  "retrieved_at": "2026-11-20T07:13:21.657556+00:00",
+  "aggregation_method": "Stream 15-minute HDF5 rows; require hourly mean active-grid ratio >=80% and each timestep >=50% without imputation; sum four interval counts to hourly values; aggregate grids and OD pairs to 16 districts using district-boundary area-intersection weights with nearest-centroid fallback for 28 boundary-edge grids.; hourly Open-Meteo district point series; NOAA single-station UTC hourly observations",
+  "raw_file_checksums": {
+    "inflow.h5": "2129e63d9a58b6f8f091625c33d865c1ee76c7761f617e2d7a803e07d8e9d609",
+    "od.h5": "6c9507a10df6312724e973443d74539a286a7c66b3e30618003801733bda5245",
+    "noaa_54511099999_2024.csv": "1c48606ab834366630540514a37769c063ef79b4a41d0634026d99efe4539c3e",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110101.json": "04ae9ecfb49746257a802677e48276578e8853dbf1cd7b5071887c55b605d35c",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110102.json": "f244a0d818f98d707f6693b22612c493789335fd5130315f660cfa5598b9b398",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110105.json": "4101a61e5c4aa590766a3ea95dba6e149cc179c67d3c85713d1f1d51b4324278",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110106.json": "f5c5ea5dc208be355588361f4dad49175fcc831466de240799cafcb028856024",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110107.json": "9f5f61b8a5327584e11c67ee1c6a86dbb6c21a7ef048be00f50758276918ecd8",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110108.json": "ee71ecd2fa338d3a56c0c6254dd5a8533a42bbbb7da51ff4ef5b36ea1bed920e",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110109.json": "c0118f18b772d4b005e0e062f8e27493bdcdd310e00a3d19abaa4fd75320e927",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110111.json": "6a631af5420aa63034bc7d40c5f3b8556ffb363ac9825aced136b1ee31fd69c1",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110112.json": "0149b7bb54b0680bcc78c2e6548b747885ba423389f97760510afe98e4d2f4ce",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110113.json": "adef51d572faf53e6957f5c41055e2cf6c2fc6f6c7eefcce8bdd6877b7dcf1f4",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110114.json": "1d6275c9970a3d3bfabc7548c81fa293e6c555d91958e39fbb788bc9a5c49a6f",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110115.json": "aebebe55a9893b511536342a412b0ccd588a94114f89b022d9360d455c1860ad",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110116.json": "fd6221aedab9921be90339fb99fee4e1beecfa6d0579ee4bb9715669f5d5d20c",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110117.json": "73492bcebf3811037f06cb32121df04abc94c2de16c36e58c8f4bc7789dc4835",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110118.json": "e8e26a9894fcd1a716ac0ae00c6056bc5bb218b7cb25acc86a1db0441ee2eb74",
+    "forecast_cma_grapes_BJ_20240525_RAIN_HINDCAST_110119.json": "53c510367b2229f38e0e0fa1a50473efb83a872d8a902a49e93ea16494af98ae"
+  },
+  "checksums": {
+    "event.json": "3211435f117e6eba3ce29365adf5ca91d8e6e9efe01bf4352c9aeafc5a090b15",
+    "zones.csv": "72fb96d1002de887c185dc8f9a59db758e77796d25402e777f1b0ec0b0842716",
+    "activity.csv": "b03f35054fc74b1246637ab3f5e83f5981f0cf3ed9dbaeb4e0ae25328b948f9a",
+    "weather.csv": "244444899d388606bc81b1333b311c3e0712bee7fd4771b3f852f668ccdfe26f",
+    "station_weather.csv": "ef7d2282dba9aac4d757259b4fbbbe74b24695c96359fe7431e7744409076b22",
+    "model_forecast_weather.csv": "d69031124cf83583573e6cfd55c88cd83572fdd04e82ef6c700e4991c91a6ca4",
+    "od.csv": "c9a6ee37aa4859655b79a9f0e5b01dab7857dabcb46a7ac3763f58e5cb621407"
+  }
+}

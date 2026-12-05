@@ -1,0 +1,27 @@
+{
+  "title": "北京市水务统计年鉴2024",
+  "source_name": "北京市水务局",
+  "source_url": "https://swj.beijing.gov.cn/zwgk/swtjnj/202509/P020250902619834869311.pdf",
+  "index_url": "https://swj.beijing.gov.cn/zwgk/swtjnj/",
+  "local_file": "raw/official/beijing_water_statistical_yearbook_2024.pdf",
+  "sha256": "09e962c39c0ba480f60c154ae73a9d8b6d4081678b5a031de1ad7968e24aecab",
+  "metrics_file": "water_yearbook_2024_metrics.csv",
+  "metrics_sha256": "6e9a8755f8a78173747e55b51bb2583267d475e96a5b867e6db21616fd17a099",
+  "district_rainwater_file": "water_yearbook_2024_district_rainwater.csv",
+  "district_rainwater_sha256": "dc50a4c26da6bf4cfe41eba6c42dc65afe64daa206ed36270190d92e234bab8b",
+  "data_kind": "official_statistical_yearbook",
+  "provenance_status": "official_document",
+  "coverage_years": [2020, 2021, 2022, 2023, 2024],
+  "verified_tables": {
+    "annual_precipitation": "01",
+    "drainage": "08",
+    "flood_drought_service_capacity": "30",
+    "district_rainwater_utilization": "27"
+  },
+  "validation": "排水管道总长已逐年验证等于污水、雨水、雨污合流管道之和；16区雨水利用设施、能力和利用量已与全市及城六区分项合计核对。",
+  "limitations": [
+    "年度降水量是全市统计，不提供候选事件逐站逐时过程。",
+    "管道长度和监测点数量是汇总统计，不提供逐区管网拓扑或设施坐标。",
+    "不得以全市汇总值填充区级drainage_capacity。"
+  ]
+}

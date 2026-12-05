@@ -1,0 +1,108 @@
+{
+  "event_id": "BJ_20240519_RAIN_HINDCAST",
+  "city_name": "Beijing",
+  "hazard_type": "rainstorm",
+  "start_time": "2024-05-19T09:00:00+08:00",
+  "end_time": "2024-05-20T03:00:00+08:00",
+  "forecast_available_time": "2026-11-14T12:50:34.362799+00:00",
+  "lead_time_hours": 12,
+  "duration_hours": 18,
+  "total_hours": 234,
+  "event_start_hour": 168,
+  "peak_intensity": 0.44156249999999997,
+  "hazard_intensity_source": "derived_from_open_meteo_hourly_precipitation_mm_divided_by_20_clipped",
+  "hazard_distribution": {
+    "BJ_DONGCHENG": 0.75,
+    "BJ_XICHENG": 0.655,
+    "BJ_CHAOYANG": 0.825,
+    "BJ_FENGTAI": 0.765,
+    "BJ_SHIJINGSHAN": 0.255,
+    "BJ_HAIDIAN": 0.655,
+    "BJ_MENTOUGOU": 0.1,
+    "BJ_FANGSHAN": 0.1,
+    "BJ_TONGZHOU": 0.72,
+    "BJ_SHUNYI": 0.53,
+    "BJ_CHANGPING": 0.8300000000000001,
+    "BJ_DAXING": 0.495,
+    "BJ_HUAIROU": 0.515,
+    "BJ_PINGGU": 0.1,
+    "BJ_MIYUN": 0.395,
+    "BJ_YANQING": 0.1
+  },
+  "hazard_forecast_source": "Open-Meteo Historical / ERA5 reanalysis (observed hindcast)",
+  "hazard_forecast_available_time": "2026-11-14T12:50:34.362799+00:00",
+  "forecast_source": "Open-Meteo Historical / ERA5 reanalysis",
+  "role": "calibration",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "input_mode": "observed_hindcast",
+  "numerical_forecast": {
+    "model": "cma_grapes_global",
+    "source": "Open-Meteo Historical Forecast API",
+    "documentation_url": "https://open-meteo.com/en/docs/historical-forecast-api",
+    "data_kind": "historical_operational_model_forecast",
+    "initialization_metadata": "exact_run_not_exposed_by_api",
+    "file": "model_forecast_weather.csv"
+  },
+  "official_notices": [
+    {
+      "title": "北京市气象台2024年5月19日05时00分发布雷电蓝色预警信号",
+      "url": "https://yjglj.beijing.gov.cn/art/2024/5/19/art_2472_676094.html",
+      "published_at": "2024-05-19T05:00:00+08:00",
+      "source_role": "official_warning_linked_to_hindcast_not_quantitative_forecast"
+    },
+    {
+      "title": "北京市气象台2024年5月19日10时30分解除雷电蓝色预警信号",
+      "url": "https://yjglj.beijing.gov.cn/art/2024/5/19/art_2472_676098.html",
+      "published_at": "2024-05-19T10:30:00+08:00",
+      "source_role": "official_hazard_cancellation_time_boundary_not_impact_observation"
+    }
+  ],
+  "quantitative_forecasts": [
+    {
+      "event_id": "BJ_20240519_RAIN_HINDCAST",
+      "zone_ids": [
+        "BJ_PINGGU"
+      ],
+      "issued_at": "2024-05-19T08:35:00+08:00",
+      "valid_from": "2024-05-19T08:35:00+08:00",
+      "valid_to": "2024-05-19T13:00:00+08:00",
+      "forecast_metric": "hourly_precipitation_rate",
+      "threshold_mm_per_hour": 30.0,
+      "threshold_type": "exceedance",
+      "source_name": "北京市气象局（中青在线发布）",
+      "source_url": "http://news.cyol.com/gb/articles/2024-05/19/content_NVgpaVF8WV.html",
+      "local_file": "raw/official/rain_forecast_pinggu_20240519_cyol.html",
+      "sha256": "f6899d84836d6194ed589bea5c199f0ce8aafec4aedbf8dc452f69f3a4d37b09",
+      "source_level": "official_content_media_publication",
+      "input_mode": "ex_ante_quantitative_warning",
+      "limitations": "为阈值型预警，不是格点数值预报；仅覆盖平谷区。"
+    }
+  ],
+  "validation_scope": "od_mobility_hindcast",
+  "require_observed_od": true,
+  "component_provenance": {
+    "mobility": {
+      "data_kind": "observed",
+      "status": "verified"
+    },
+    "od": {
+      "data_kind": "observed",
+      "status": "verified",
+      "full_analysis_window": true,
+      "post_event_use": "evaluation_only"
+    },
+    "weather": {
+      "data_kind": "observed",
+      "mode": "observed_hindcast",
+      "coverage": "complete_event_window"
+    },
+    "physical_impacts": {
+      "status": "partial_single_district",
+      "participates_in_prediction": false
+    },
+    "static_context": {
+      "status": "current_coverage_limited"
+    }
+  }
+}

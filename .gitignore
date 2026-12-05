@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# Generated runtime artifacts
+/outputs/
+*.joblib
+*.pt
+*.log
+*.jsonl
+
+# Large registered source data (keep registries and small contracts versionable)
+/data/**/*.h5
+/data/**/*.7z
+/data/**/*.pbf
+/data/**/*.tif
+/data/**/*.zip
+# Gaode raw grid extracts and the local EDA notebook (internal-use data, outputs may embed it)
+/data/AI_Resilience/**/500grid/
+
+# Raw downloads and generated event tables (registries remain versionable)
+/data/beijing_sources/raw/*
+!/data/beijing_sources/raw/historical_osm_*.json
+/data/beijing_sources/raw/*_district_metrics.json
+/data/beijing_sources/research_asset_inventory.json
+/data/beijing_sources/derived/
+/data/beijing_sources/processed/
+/data/beijing_sources/numerical_forecasts/
+/data/external/*/activity.csv
+/data/external/*/od.csv
+/data/external/*/weather.csv
+/data/external/*/station_weather.csv
+/data/external/*/model_forecast_weather.csv
+/data/external/*/impacts.csv
+
+# Local configuration / secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.secret
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/

@@ -1,0 +1,107 @@
+{
+  "dataset_id": "BJ-GAODE-GRID500-20230901-20240711",
+  "provenance_status": "verified",
+  "license": "Internal research use only; redistribution prohibited",
+  "authorization_contact": "@王正鸿",
+  "coordinate_reference": "GCJ-02",
+  "timestamp_timezone": "Asia/Shanghai",
+  "sources": {
+    "inflow_top10p": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_inflow_top10p.h5",
+      "sha256": "2129e63d9a58b6f8f091625c33d865c1ee76c7761f617e2d7a803e07d8e9d609",
+      "hdf_group": "df",
+      "rows": 30145,
+      "columns": 5853,
+      "time_resolution_minutes": 15,
+      "start_time": "2023-09-01T00:00:00+08:00",
+      "end_time": "2024-07-11T00:00:00+08:00",
+      "analysis_role": "active_scenario_inflow_subset",
+      "real_validation_ready": true
+    },
+    "od_top3k": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_od_top3k.h5",
+      "sha256": "d935942306875d66a18a2ad28221a108fcc92e3b7957ecddd7fbcd48ec30ea56",
+      "hdf_group": "t",
+      "rows": 14592,
+      "columns": 3000,
+      "time_resolution_minutes": 15,
+      "start_time": "2024-01-01T00:00:00+08:00",
+      "end_time": "2024-05-31T23:45:00+08:00",
+      "pairs_missing_coordinates": 16,
+      "analysis_role": "superseded_od_subset_retained_for_reproducibility",
+      "real_validation_ready": false
+    },
+    "od_top30k": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_od_top30k.h5",
+      "sha256": "6c9507a10df6312724e973443d74539a286a7c66b3e30618003801733bda5245",
+      "hdf_group": "t",
+      "rows": 14592,
+      "columns": 29999,
+      "time_resolution_minutes": 15,
+      "start_time": "2024-01-01T00:00:00+08:00",
+      "end_time": "2024-05-31T23:45:00+08:00",
+      "pairs_missing_coordinates": 47,
+      "analysis_role": "active_scenario_od_subset_not_complete_citywide_od",
+      "sample_quality_check": {
+        "window_start": "2024-03-24T05:00:00+08:00",
+        "hours": 48,
+        "finite": true,
+        "negative_values_found": false,
+        "nonzero_pairs": 29999
+      },
+      "real_validation_ready": true
+    },
+    "inflow_full": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_inflow.h5",
+      "sha256": "7e47286962da8257de6446bc77285551b51344909326553287d8ddee8fb65b77",
+      "hdf_group": "df",
+      "rows": 36778,
+      "columns": 33768,
+      "time_resolution_minutes": 5,
+      "start_time": "2023-06-01T09:05:00+08:00",
+      "end_time": "2024-01-17T20:35:00+08:00",
+      "grids_missing_coordinates": 0,
+      "nonstandard_time_gaps": 765,
+      "analysis_role": "registered_quality_blocked_not_used_for_main_scenario",
+      "sample_quality_check": {
+        "window_start": "2024-01-10T05:00:00+08:00",
+        "hours": 48,
+        "continuous_timestamps": true,
+        "finite": true,
+        "negative_values_found": true,
+        "minimum_timestep_active_grid_ratio": 0.00017768301350390902,
+        "mean_timestep_active_grid_ratio": 0.0008038408322145885
+      },
+      "real_validation_ready": false
+    },
+    "inflow_final_raw": {
+      "path": "北京市500m网格流入量及OD汇总数据/500grid/gaode_inflow_final.h5",
+      "sha256": "3125d233b2b06af30d5140738a5e108b209d516d44cdb4a692fb169297ed1f9a",
+      "hdf_group": "df",
+      "rows": 38844,
+      "columns": 58525,
+      "time_resolution_minutes": 15,
+      "start_time": "2023-06-01T00:00:00+08:00",
+      "end_time_raw_untrusted": "2106-02-07T16:00:00+08:00",
+      "timestamps_outside_2023_2024": 38,
+      "nonstandard_time_gaps": 185,
+      "grids_missing_coordinates": 1,
+      "analysis_role": "registered_raw_dirty_data_not_analysis_ready",
+      "sample_quality_check": {
+        "window_start": "2024-03-24T05:00:00+08:00",
+        "hours": 48,
+        "continuous_timestamps": true,
+        "finite": true,
+        "negative_values_found": true,
+        "minimum_timestep_active_grid_ratio": 0.005577763316909919,
+        "mean_timestep_active_grid_ratio": 0.029922053339944018
+      },
+      "real_validation_ready": false
+    }
+  },
+  "notes": [
+    "Units, 15-minute resolution, Asia/Shanghai timezone, GCJ-02 coordinates, and internal research use are confirmed by the data owner.",
+    "Negative, nonfinite, missing, and abnormal-time records are excluded without imputation and recorded in quality audits.",
+    "Full inflow files remain excluded when they fail coverage or time-quality gates; they are not silently substituted into the working scenario."
+  ]
+}

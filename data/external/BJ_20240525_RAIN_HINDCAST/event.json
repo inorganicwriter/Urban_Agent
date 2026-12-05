@@ -1,0 +1,83 @@
+{
+  "event_id": "BJ_20240525_RAIN_HINDCAST",
+  "city_name": "Beijing",
+  "hazard_type": "rainstorm",
+  "start_time": "2024-05-25T09:00:00+08:00",
+  "end_time": "2024-05-26T03:00:00+08:00",
+  "forecast_available_time": "2026-11-20T07:13:21.657556+00:00",
+  "lead_time_hours": 12,
+  "duration_hours": 18,
+  "total_hours": 234,
+  "event_start_hour": 168,
+  "peak_intensity": 0.08875000000000002,
+  "hazard_intensity_source": "derived_from_open_meteo_hourly_precipitation_mm_divided_by_20_clipped",
+  "hazard_distribution": {
+    "BJ_DONGCHENG": 0.12,
+    "BJ_XICHENG": 0.10500000000000001,
+    "BJ_CHAOYANG": 0.27,
+    "BJ_FENGTAI": 0.1,
+    "BJ_SHIJINGSHAN": 0.11000000000000001,
+    "BJ_HAIDIAN": 0.13999999999999999,
+    "BJ_MENTOUGOU": 0.09,
+    "BJ_FANGSHAN": 0.305,
+    "BJ_TONGZHOU": 0.26,
+    "BJ_SHUNYI": 0.325,
+    "BJ_CHANGPING": 0.11499999999999999,
+    "BJ_DAXING": 0.11499999999999999,
+    "BJ_HUAIROU": 0.075,
+    "BJ_PINGGU": 0.255,
+    "BJ_MIYUN": 0.08,
+    "BJ_YANQING": 0.05500000000000001
+  },
+  "hazard_forecast_source": "Open-Meteo Historical / ERA5 reanalysis (observed hindcast)",
+  "hazard_forecast_available_time": "2026-11-20T07:13:21.657556+00:00",
+  "forecast_source": "Open-Meteo Historical / ERA5 reanalysis",
+  "role": "calibration",
+  "data_kind": "observed",
+  "provenance_status": "verified",
+  "input_mode": "observed_hindcast",
+  "validation_scope": "od_mobility_hindcast",
+  "require_observed_od": true,
+  "component_provenance": {
+    "mobility": {
+      "data_kind": "observed",
+      "status": "verified"
+    },
+    "od": {
+      "data_kind": "observed",
+      "status": "verified",
+      "full_analysis_window": true,
+      "post_event_use": "evaluation_only"
+    },
+    "weather": {
+      "data_kind": "observed",
+      "mode": "observed_hindcast"
+    },
+    "physical_impacts": {
+      "status": "unavailable",
+      "participates_in_prediction": false
+    },
+    "static_context": {
+      "status": "current_coverage_limited"
+    }
+  },
+  "numerical_forecast": {
+    "model": "cma_grapes_global",
+    "source": "Open-Meteo Historical Forecast API",
+    "documentation_url": "https://open-meteo.com/en/docs/historical-forecast-api",
+    "data_kind": "historical_operational_model_forecast",
+    "initialization_metadata": "exact_run_not_exposed_by_api",
+    "file": "model_forecast_weather.csv"
+  },
+  "selection": {
+    "rule": "noaa_airport_daily_ge_25mm_or_era5_district_daily_max_ge_25mm; window_within_od_coverage; no_holiday_within_1_day_of_event_or_168h_reference",
+    "noaa_airport_daily_precip_mm": 67.0,
+    "era5_district_daily_max_mm": 19.1,
+    "outcome_inspected_before_registration": true,
+    "known_confounders": [
+      "saturday_event_day",
+      "pre_event_window_contains_BJ_20240519_RAIN_HINDCAST",
+      "era5_underestimates_station_rainfall_about_3x"
+    ]
+  }
+}

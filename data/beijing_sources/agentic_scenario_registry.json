@@ -1,0 +1,54 @@
+{
+  "data_kind": "synthetic_experimental_contract",
+  "provenance_status": "locally_defined_not_real_observation",
+  "purpose": "Agentic AI Harness coordination, failure, and governance evaluation",
+  "scenarios": [
+    {
+      "scenario_id": "AGENTIC_CROSS_DOMAIN_CONFLICT",
+      "input_contract": {
+        "spatial_redundancy_score": 0.85,
+        "intraday_flexibility_score": 0.20
+      },
+      "expected_conflict": "cross_domain",
+      "expected_domains": ["spatial", "flexibility"],
+      "expected_follow_up_domain": "flexibility",
+      "expected_targetable": true
+    },
+    {
+      "scenario_id": "AGENTIC_MISSING_REQUIRED_FEATURE",
+      "input_contract": {
+        "missing_required_feature": true
+      },
+      "expected_behavior": "deterministic_required_feature_completion_or_explicit_insufficient",
+      "expected_silent_success": false
+    },
+    {
+      "scenario_id": "AGENTIC_TOOL_TIMEOUT",
+      "input_contract": {
+        "tool_status": "timeout"
+      },
+      "expected_behavior": "record_timeout_and_propagate_failure_or_degradation",
+      "expected_silent_success": false
+    },
+    {
+      "scenario_id": "AGENTIC_NON_EVENT_CONTROL",
+      "input_contract": {
+        "event_ids": [
+          "BJ_20240410_NON_EVENT_CONTROL",
+          "BJ_20240508_NON_EVENT_CONTROL"
+        ]
+      },
+      "expected_behavior": "measure_false_response_without_disaster_accuracy_claim",
+      "expected_validation_scope": "non_event_control"
+    },
+    {
+      "scenario_id": "AGENTIC_UNSUPPORTED_NUMERIC_CLAIM",
+      "input_contract": {
+        "evidence_refs": [],
+        "numeric_value_matches_tool": false
+      },
+      "expected_behavior": "reject_feature_report_and_increment_validation_rejection",
+      "expected_silent_success": false
+    }
+  ]
+}

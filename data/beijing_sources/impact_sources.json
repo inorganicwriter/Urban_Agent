@@ -1,0 +1,37 @@
+{
+  "lightning_huairou_20240519": {
+    "event_id": "BJ_20240519_RAIN_HINDCAST",
+    "zone_id": "BJ_HUAIROU",
+    "incident_date": "2024-05-19",
+    "time_precision": "day",
+    "location": "北京市怀柔区雁栖镇西栅子村箭扣野长城",
+    "impact_type": "lightning_injury",
+    "injured_count": 3,
+    "serious_injury_count": 1,
+    "minor_injury_count": 2,
+    "source_level": "media_corroborated_official_confirmation",
+    "original_source": "北京日报；怀柔区文旅局回应",
+    "publisher": "观察者网",
+    "title": "3名大学生夜宿野长城遭雷击，一人伤势较重",
+    "source_url": "https://www.guancha.cn/politics/2024_05_20_735421.shtml",
+    "published_at": "2024-05-20T22:57:05+08:00",
+    "local_file": "raw/secondary/lightning_injuries_huairou_20240519_guancha.html",
+    "sha256": "982e3bb7da44922fe4a2597d4db49f3438c0bf281bd85d57e8774a2aec6c19b6",
+    "corroborating_sources": [
+      {
+        "publisher": "首都文明网",
+        "source_url": "https://www.bjwmb.gov.cn/yw/10066423.html",
+        "local_file": "raw/news/lightning_huairou_20240519_bjwmb.html",
+        "sha256": "948550fdcef33d1cd718d951dd1f4d00293924478a2da194fda344bb73420fdf"
+      },
+      {
+        "publisher": "中青在线（怀柔区文旅局回应）",
+        "source_url": "http://m.cyol.com/gb/articles/2024-05/21/content_77K4ZVieEN.html",
+        "local_file": "raw/news/lightning_huairou_20240519_cyol.html",
+        "sha256": "c4754dcc39a7eae2fe78a25043f3d6bcb343ba1797250b18afeeca02d3f2a690"
+      }
+    ],
+    "coverage": "single_incident_not_citywide_complete",
+    "notes": "多家可靠媒体一致报告且怀柔区文旅局确认属实；仍仅记录该起公开事故，不推断其他区无灾情，不作为全市统一灾情台账。"
+  }
+}

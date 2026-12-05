@@ -1,0 +1,103 @@
+"""Converts an offline OSM PBF extract to the POI and road JSON schemas."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List
+
+import osmium
+
+from urban_resilience.config import ProjectPaths
+from urban_resilience.data.beijing_context_builder import poi_category
+
+
+class BeijingOSMHandler(osmium.SimpleHandler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.poi: List[Dict[str, Any]] = []
+        self.roads: List[Dict[str, Any]] = []
+
+    def node(self, node: osmium.osm.Node) -> None:
+        tags = dict(node.tags)
+        category = poi_category(tags)
+        if category:
+            self.poi.append({
+                "type": "node",
+                "id": node.id,
+                "lat": node.location.lat,
+                "lon": node.location.lon,
+                "tags": tags,
+            })
+
+    def way(self, way: osmium.osm.Way) -> None:
+        tags = dict(way.tags)
+        coordinates = [
+            {"lat": node.location.lat, "lon": node.location.lon}
+            for node in way.nodes
+            if node.location
+        ]
+        if not coordinates:
+            return
+        center_lat = sum(point["lat"] for point in coordinates) / len(coordinates)
+        center_lon = sum(point["lon"] for point in coordinates) / len(coordinates)
+        base = {
+            "type": "way",
+            "id": way.id,
+            "center": {"lat": center_lat, "lon": center_lon},
+            "tags": tags,
+        }
+        if poi_category(tags):
+            self.poi.append(base)
+        if "highway" in tags or "railway" in tags or "public_transport" in tags:
+            self.roads.append({**base, "geometry": coordinates})
+
+
+def convert_bbbike_pbf() -> None:
+    raw = ProjectPaths.DATA_DIR / "beijing_sources" / "raw"
+    source = raw / "beijing_bbbike.osm.pbf"
+    handler = BeijingOSMHandler()
+    handler.apply_file(
+        source,
+        locations=True,
+        filters=[osmium.filter.KeyFilter("amenity", "shop", "office", "railway", "highway", "public_transport")],
+    )
+    for kind, elements in (("poi", handler.poi), ("roads", handler.roads)):
+        target = raw / f"osm_{kind}_bbbike_current.json"
+        target.write_text(
+            json.dumps({"elements": elements}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        print(f"Wrote {target}: {len(elements)} elements")
+
+
+def convert_geofabrik_beijing_pbf() -> None:
+    raw = ProjectPaths.DATA_DIR / "beijing_sources" / "raw"
+    source = raw / "beijing_geofabrik.osm.pbf"
+    handler = BeijingOSMHandler()
+    handler.apply_file(
+        source,
+        locations=True,
+        filters=[osmium.filter.KeyFilter("amenity", "shop", "office", "railway", "highway", "public_transport")],
+    )
+    with osmium.io.Reader(source) as reader:
+        header = reader.header()
+        metadata = {
+            key: header.get(key)
+            for key in ("osmosis_replication_timestamp", "osmosis_replication_sequence_number", "osmosis_replication_base_url")
+        }
+    (raw / "osm_geofabrik_metadata.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    for kind, elements in (("poi", handler.poi), ("roads", handler.roads)):
+        target = raw / f"osm_{kind}_geofabrik_beijing_current.json"
+        target.write_text(
+            json.dumps({"elements": elements}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        print(f"Wrote {target}: {len(elements)} elements")
+
+
+if __name__ == "__main__":
+    convert_geofabrik_beijing_pbf()

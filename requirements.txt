@@ -1,0 +1,17 @@
+numpy==1.26.4
+pandas==2.3.2
+scikit-learn==1.8.0
+scipy==1.15.2
+networkx==3.1
+matplotlib==3.10.7
+fastapi==0.120.2
+pydantic==2.10.6
+uvicorn==0.38.0
+rich==13.3.5
+h5py==3.15.1
+py7zr==1.1.4
+rasterio==1.4.4
+geopandas==1.1.1
+shapely==2.1.2
+pyproj==3.7.2
+osmium==4.3.2
