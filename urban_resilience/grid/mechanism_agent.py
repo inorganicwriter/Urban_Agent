@@ -22,13 +22,10 @@ interrupted run resumes where it stopped; ``stratified_sample`` picks the cases 
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import json
 import math
 from pathlib import Path
-import re
-import threading
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
@@ -198,31 +195,24 @@ class EvidenceLedger:
         return next((c["output"] for c in self.calls.values() if c["tool"] == tool), None)
 
     def verify(self, evidence: Sequence[Dict[str, Any]]) -> List[str]:
-        problems = []
-        for item in evidence:
-            call = self.calls.get(item.get("call_id"))
-            if call is None or item.get("key") not in call["output"]:
-                problems.append(f"unknown evidence {item.get('call_id')}.{item.get('key')}")
-                continue
-            recorded, cited = call["output"][item["key"]], item.get("value")
-            if isinstance(recorded, float) and math.isnan(recorded):
-                same = cited is None or (isinstance(cited, float) and math.isnan(cited))
-            elif isinstance(recorded, float):
-                same = (
-                    isinstance(cited, (int, float))
-                    and not isinstance(cited, bool)
-                    and (abs(cited - recorded) <= 1e-6 * max(1.0, abs(recorded)))
-                )
-            else:
-                same = cited == recorded
-            if not same:
-                problems.append(f"{item['call_id']}.{item['key']}: cited {cited!r} != recorded {recorded!r}")
-        return problems
+        from urban_resilience.application import StrictEvidenceAuditor
+        from urban_resilience.domain import EvidenceCitation, ToolRecord
+
+        history = [ToolRecord(cid, c["tool"], c["output"]) for cid, c in self.calls.items()]
+        citations = [
+            EvidenceCitation(str(item.get("call_id", "")), str(item.get("key", "")), item.get("value"))
+            for item in evidence
+        ]
+        return StrictEvidenceAuditor().verify_citations(citations, history)
 
 
 @dataclass
 class Diagnosis:
-    """A policy's conclusion for one area: mechanism, confidence, tools used and rationale."""
+    """A policy's conclusion for one area: mechanism, confidence, tools used and rationale.
+
+    LLM policies also keep their trace (pre-registration addendum 12, recording only): the evidence they cited, the
+    citation checks that failed, why an answer was rejected, every tool call with its output, and the exchange.
+    """
 
     area_id: str
     mechanism: str
@@ -230,6 +220,11 @@ class Diagnosis:
     tools_called: List[str]
     rationale: str = ""
     rejected: bool = False
+    evidence: List[Dict[str, Any]] = field(default_factory=list)
+    problems: List[str] = field(default_factory=list)
+    rejection: Optional[str] = None  # no_valid_final | unknown_mechanism | citation_mismatch | missing_evidence
+    calls: List[Dict[str, Any]] = field(default_factory=list)
+    transcript: Optional[List[Dict[str, str]]] = None
 
 
 # thresholds of the fixed rule tree (documented, not tuned on outcomes)
@@ -370,15 +365,15 @@ class LearnedMechanismPolicy:
     def fit(cls, features: pd.DataFrame, labels: Sequence[str]) -> "LearnedMechanismPolicy":
         import lightgbm as lgb
 
-        model = lgb.LGBMClassifier(**LEARNED_PARAMS)
-        model.fit(features.to_numpy(float), np.asarray(labels))
+        model = lgb.LGBMClassifier(**LEARNED_PARAMS, n_jobs=4)
+        model.fit(features.astype(float), np.asarray(labels))
         return cls(model, features.columns)
 
     def predict(self, features: pd.DataFrame) -> np.ndarray:
-        return self.model.predict(features.reindex(columns=self.feature_names).to_numpy(float))
+        return self.model.predict(features.reindex(columns=self.feature_names).astype(float))
 
     def predict_proba(self, features: pd.DataFrame) -> pd.DataFrame:
-        proba = self.model.predict_proba(features.reindex(columns=self.feature_names).to_numpy(float))
+        proba = self.model.predict_proba(features.reindex(columns=self.feature_names).astype(float))
         return pd.DataFrame(proba, columns=[str(c) for c in self.model.classes_], index=features.index)
 
     def as_tool(self) -> Callable[[AreaCase], Dict[str, Any]]:
@@ -401,7 +396,7 @@ class LearnedMechanismPolicy:
         return Diagnosis(case.area_id, mechanism, "medium", list(TOOLS), "learned classifier")
 
 
-SYSTEM_PROMPT = """You investigate urban resilience to rainstorms. For one area (a block of about 2 km in Beijing) in
+SYSTEM_PROMPT = """You investigate urban resilience to rainstorms. For one area (a 1 km grid cell in Beijing) in
 one rain event, decide which mechanism dominated the change in people's inflow, compared with ordinary days at the
 same clock time (placebo windows).
 
@@ -470,7 +465,11 @@ def system_prompt(
 
 
 class LLMMechanismPolicy:
-    """LLM agent that chooses tools and must cite their outputs; uncited or invented evidence is rejected."""
+    """LLM agent that chooses tools and must cite their outputs; uncited or invented evidence is rejected.
+
+    Orchestrated by the three-layer harness (``domain.ToolRegistry`` + ``application.AgentLoop`` +
+    ``adapters.JsonLLMModelAdapter``), with optional ``subagents`` delegation.
+    """
 
     name = "llm_agent"
 
@@ -482,12 +481,14 @@ class LLMMechanismPolicy:
         tool_notes: str = "",
         drop_tools: Sequence[str] = (),
         conflict_step: bool = True,
+        subagents: Optional[Sequence[Any]] = None,
     ):
         self.client = client
         self.max_calls = max_calls
         self.tools = {k: v for k, v in {**TOOLS, **(extra_tools or {})}.items() if k not in set(drop_tools)}
         self.tool_notes = tool_notes
         self.conflict_step = conflict_step
+        self.subagents = list(subagents or ())
         self.rejections = 0
         parts = (
             list(extra_tools or {}) + [f"no_{t}" for t in drop_tools] + ([] if conflict_step else ["no_conflict_step"])
@@ -496,65 +497,218 @@ class LLMMechanismPolicy:
             self.name = "llm_agent_" + "_".join(parts)
 
     def diagnose(self, case: AreaCase) -> Diagnosis:
-        ledger = EvidenceLedger(case, self.tools)
-        messages = [
-            {
-                "role": "system",
-                "content": system_prompt(self.max_calls, list(self.tools), self.tool_notes, self.conflict_step),
-            },
-            {"role": "user", "content": json.dumps({"area_id": case.area_id, "event_id": case.event_id})},
-        ]
-        for _ in range(self.max_calls + 1):
-            reply = self.client.complete_json(messages)
-            messages.append({"role": "assistant", "content": json.dumps(reply)})
-            if (
-                reply.get("action") == "call_tool"
-                and reply.get("tool") in self.tools
-                and len(ledger.calls) < self.max_calls
-            ):
-                call_id, output = ledger.call(reply["tool"])
-                messages.append(
-                    {
-                        "role": "user",
-                        "content": json.dumps({"call_id": call_id, "output": _jsonable(output)}, default=float),
-                    }
-                )
-                continue
-            if reply.get("action") == "final":
-                return self._finalise(case, ledger, reply)
-            break
-        self.rejections += 1
+        from urban_resilience.adapters import JsonLLMModelAdapter, area_case_to_context
+        from urban_resilience.application import AgentLoop, LoopConfig
+        from urban_resilience.domain import ToolRegistry
+
+        registry = ToolRegistry()
+        for name, fn in self.tools.items():
+            registry.register_fn(name, lambda _ctx, _fn=fn: _fn(case))
+        tool_names = list(self.tools) + [s.name for s in self.subagents]
+        loop = AgentLoop(
+            model=JsonLLMModelAdapter(self.client, decision_field="mechanism"),
+            tools=registry,
+            config=LoopConfig(
+                max_tool_calls=self.max_calls,
+                valid_decisions=MECHANISMS,
+                fallback_decision="unidentifiable",
+                decisions_exempt_from_evidence={"unidentifiable"},
+                unknown_decision_reason="unknown_mechanism",
+            ),
+            subagents=self.subagents,
+        )
+        res = loop.run(
+            context=area_case_to_context(case),
+            system_prompt=system_prompt(self.max_calls, tool_names, self.tool_notes, self.conflict_step),
+            initial_user_message=json.dumps({"area_id": case.area_id, "event_id": case.event_id}),
+        )
+        if res.rejected:
+            self.rejections += 1
+        cited = (
+            [{"call_id": c.call_id, "key": c.key, "value": c.value} for c in res.final_response.citations]
+            if res.final_response is not None
+            else []
+        )
+        return Diagnosis(
+            area_id=case.area_id,
+            mechanism=res.decision,
+            confidence=res.confidence,
+            tools_called=[r.tool_name for r in res.tool_records],
+            rationale=res.rationale,
+            rejected=res.rejected,
+            evidence=cited,
+            problems=list(res.problems),
+            rejection=res.rejection_reason,
+            calls=[{"call_id": r.call_id, "tool": r.tool_name, "output": _jsonable(r.output)} for r in res.tool_records],
+            transcript=[{"role": m.role, "content": m.content} for m in res.conversation.messages],
+        )
+
+
+def finalise_reply(case: AreaCase, ledger: EvidenceLedger, reply: Dict[str, Any]) -> Diagnosis:
+    """Checks a final LLM answer against the ledger: unknown mechanisms, citations that do not match a recorded tool
+    output, and conclusions without evidence are rejected (recorded as ``unidentifiable``)."""
+    tools = [c["tool"] for c in ledger.calls.values()]
+    mechanism, evidence = reply.get("mechanism"), reply.get("evidence", [])
+    problems = ledger.verify(evidence)
+    needs_evidence = mechanism not in ("unidentifiable",)
+    cited = list(evidence) if isinstance(evidence, list) else []
+    if mechanism not in MECHANISMS:
+        rejection: Optional[str] = "unknown_mechanism"
+    elif problems:
+        rejection = "citation_mismatch"
+    elif needs_evidence and not evidence:
+        rejection = "missing_evidence"
+    else:
+        rejection = None
+    if rejection:
         return Diagnosis(
             case.area_id,
             "unidentifiable",
             "low",
-            [c["tool"] for c in ledger.calls.values()],
-            "no valid final answer",
+            tools,
+            f"rejected: {problems or 'missing evidence or unknown mechanism'}",
             True,
+            evidence=cited,
+            problems=problems,
+            rejection=rejection,
         )
+    confidence = reply.get("confidence") if reply.get("confidence") in ("high", "medium", "low") else "low"
+    return Diagnosis(case.area_id, mechanism, confidence, tools, reply.get("rationale", ""), evidence=cited)
 
-    def _finalise(self, case: AreaCase, ledger: EvidenceLedger, reply: Dict[str, Any]) -> Diagnosis:
-        tools = [c["tool"] for c in ledger.calls.values()]
-        mechanism, evidence = reply.get("mechanism"), reply.get("evidence", [])
-        problems = ledger.verify(evidence)
-        needs_evidence = mechanism not in ("unidentifiable",)
-        if mechanism not in MECHANISMS or problems or (needs_evidence and not evidence):
+
+def no_valid_final(case: AreaCase, ledger: EvidenceLedger) -> Diagnosis:
+    """The answer recorded when the LLM gives no valid final reply within its budget."""
+    return Diagnosis(
+        case.area_id,
+        "unidentifiable",
+        "low",
+        [c["tool"] for c in ledger.calls.values()],
+        "no valid final answer",
+        True,
+        rejection="no_valid_final",
+    )
+
+
+def ledger_records(ledger: EvidenceLedger) -> List[Dict[str, Any]]:
+    """Every tool call of a ledger with its output as sent to the LLM (NaN as null), in call order."""
+    return [{"call_id": cid, "tool": c["tool"], "output": _jsonable(c["output"])} for cid, c in ledger.calls.items()]
+
+
+def attach_trace(d: Diagnosis, ledger: EvidenceLedger, messages: List[Dict[str, str]]) -> Diagnosis:
+    """Adds the tool calls and the full exchange to a diagnosis (recording only; the conclusion is unchanged)."""
+    d.calls = ledger_records(ledger)
+    d.transcript = list(messages)
+    return d
+
+
+SINGLE_SHOT_STEPS = """How to decide: every tool has already been called for you and its output is in the user message
+(tool_outputs). Read them and reply with exactly one JSON object:
+  {"action": "final", "mechanism": "<one of the mechanisms>", "confidence": "high|medium|low",
+    "evidence": [{"call_id": "...", "key": "...", "value": <copied exactly>}], "rationale": "<one sentence>"}
+Every number you rely on must be cited from a tool output. Prefer unidentifiable over guessing."""
+
+
+def single_shot_prompt(tools: Optional[Sequence[str]] = None, tool_notes: str = "") -> str:
+    """The agent's instructions up to its investigation steps (mechanisms, reference conditions and tool notes are the
+    same text), followed by a one-reply instruction instead of the tool-calling loop."""
+    head = system_prompt(MAX_CALLS, tools, tool_notes).split("How to investigate:")[0]
+    return head + SINGLE_SHOT_STEPS
+
+
+class SingleShotMechanismPolicy:
+    """Exploratory baseline (pre-registration addendum 12): the same tools, all called up front, one LLM reply, the same
+    citation check. It answers whether choosing tools step by step adds anything over reading every output at once."""
+
+    name = "llm_single_shot"
+
+    def __init__(
+        self,
+        client,
+        extra_tools: Optional[Dict[str, Callable[[AreaCase], Dict[str, Any]]]] = None,
+        tool_notes: str = "",
+    ):
+        self.client = client
+        self.tools = {**TOOLS, **(extra_tools or {})}
+        self.tool_notes = tool_notes
+        self.rejections = 0
+        if extra_tools:
+            self.name = "llm_single_shot_" + "_".join(extra_tools)
+
+    def diagnose(self, case: AreaCase) -> Diagnosis:
+        from urban_resilience.adapters import JsonLLMModelAdapter, area_case_to_context
+        from urban_resilience.application import StrictEvidenceAuditor
+        from urban_resilience.domain import Conversation, ToolRecord
+
+        ledger = EvidenceLedger(case, self.tools)
+        for tool in self.tools:
+            ledger.call(tool)
+        history = [ToolRecord(cid, c["tool"], c["output"]) for cid, c in ledger.calls.items()]
+        payload = {"area_id": case.area_id, "event_id": case.event_id, "tool_outputs": ledger_records(ledger)}
+        conv = Conversation(session_id=f"{case.event_id}:{case.area_id}:single_shot")
+        conv.append("system", single_shot_prompt(list(self.tools), self.tool_notes))
+        conv.append("user", json.dumps(payload, default=float))
+        adapter = JsonLLMModelAdapter(self.client, decision_field="mechanism")
+        step = adapter.next_step(conv, area_case_to_context(case))
+        conv.append("assistant", json.dumps(step.raw, ensure_ascii=False, default=float))
+        transcript = [{"role": m.role, "content": m.content} for m in conv.messages]
+        calls = ledger_records(ledger)
+        tools = [r.tool_name for r in history]
+        if step.kind != "final" or step.final_response is None:
+            self.rejections += 1
+            reason = "citation_mismatch" if step.error == "malformed evidence field" else "no_valid_final"
+            return Diagnosis(
+                case.area_id,
+                "unidentifiable",
+                "low",
+                tools,
+                step.error or "no valid final answer",
+                True,
+                problems=[step.error] if step.error else [],
+                rejection=reason,
+                calls=calls,
+                transcript=transcript,
+            )
+        final = step.final_response
+        cited = [{"call_id": c.call_id, "key": c.key, "value": c.value} for c in final.citations]
+        problems = StrictEvidenceAuditor().verify_citations(final.citations, history)
+        if final.decision not in MECHANISMS:
+            rejection: Optional[str] = "unknown_mechanism"
+        elif problems:
+            rejection = "citation_mismatch"
+        elif final.decision != "unidentifiable" and not final.citations:
+            rejection = "missing_evidence"
+        else:
+            rejection = None
+        if rejection:
             self.rejections += 1
             return Diagnosis(
                 case.area_id,
                 "unidentifiable",
                 "low",
                 tools,
-                f"rejected: {problems or 'missing evidence or unknown mechanism'}",
+                f"rejected: {problems or rejection}",
                 True,
+                evidence=cited,
+                problems=problems,
+                rejection=rejection,
+                calls=calls,
+                transcript=transcript,
             )
-        confidence = reply.get("confidence") if reply.get("confidence") in ("high", "medium", "low") else "low"
-        return Diagnosis(case.area_id, mechanism, confidence, tools, reply.get("rationale", ""))
+        return Diagnosis(
+            case.area_id,
+            final.decision,
+            final.confidence,
+            tools,
+            final.rationale,
+            evidence=cited,
+            calls=calls,
+            transcript=transcript,
+        )
 
 
 def build_area_cases(
     event_id: str,
-    panel: str = "2000m",
+    panel: str = "1000m",
     memory: Optional[Dict[str, List[Dict[str, Any]]]] = None,
     city_rain_total_mm: Optional[float] = None,
     text=None,
@@ -641,24 +795,25 @@ def diagnose_events(event_ids: Sequence[str], policy, panel: str = "2000m") -> p
 # batch runs: parallel within an event, events in time order, resumable from an append-only JSON-lines file
 # ---------------------------------------------------------------------------------------------------------------
 
-_SECRET = re.compile(r"(sk-[A-Za-z0-9_\-]{6,}|\*{3,}[A-Za-z0-9]{2,})")
-
-
 def _redact(text: str) -> str:
     """Provider errors can echo (masked) keys; never write them to the run file."""
-    return _SECRET.sub("[redacted]", text)
+    from urban_resilience.adapters import redact_secrets
+
+    return redact_secrets(text)
+
+
+def transcript_path(out_path: Path) -> Path:
+    """Where a batch run keeps the LLM exchanges: ``<run>.transcripts.jsonl`` next to ``<run>.jsonl``."""
+    from urban_resilience.adapters import JsonlSessionStore
+
+    return JsonlSessionStore(out_path, subject_key="area_id").trace_path
 
 
 def load_batch_records(path: Path) -> Dict[tuple, Dict[str, Any]]:
     """Latest record per (event_id, area_id); a later successful retry replaces an earlier error."""
-    records: Dict[tuple, Dict[str, Any]] = {}
-    path = Path(path)
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                records[(rec["event_id"], rec["area_id"])] = rec
-    return records
+    from urban_resilience.adapters import JsonlSessionStore
+
+    return JsonlSessionStore(path, subject_key="area_id").load_records()
 
 
 def run_policy_batch(
@@ -672,30 +827,38 @@ def run_policy_batch(
 ) -> pd.DataFrame:
     """Runs a policy over events in time order, areas in parallel threads within an event.
 
-    One JSON line per case is appended to ``out_path`` as soon as it finishes; re-running with the same file skips the
-    cases recorded without error, so an interrupted run resumes and failed cases are retried. Each area's conclusions
-    in earlier events are fed back as memory (read from the file). ``make_policy`` is called once per worker thread,
-    so every thread has its own client and the token count of each case is exact. ``areas`` restricts the run to a
-    sample (see ``stratified_sample``).
+    Backed by ``application.BatchRunner`` and ``adapters.JsonlSessionStore`` for resumable persistence and redaction.
     """
-    out_path = Path(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    records = load_batch_records(out_path)
-    source = case_source or (lambda event_id, memory: build_area_cases(event_id, panel, memory))
-    local, lock = threading.local(), threading.Lock()
+    from urban_resilience.adapters import JsonlSessionStore
+    from urban_resilience.application import BatchRunner
 
-    def run(case: AreaCase) -> Dict[str, Any]:
-        if not hasattr(local, "policy"):
-            local.policy = make_policy()
-        policy = local.policy
-        usage = getattr(getattr(policy, "client", None), "token_usage", None)
-        before = dict(usage) if isinstance(usage, dict) else {}
+    store = JsonlSessionStore(out_path, subject_key="area_id")
+    source = case_source or (lambda event_id, memory: build_area_cases(event_id, panel, memory))
+    event_list = list(event_ids)
+
+    def counters(policy) -> tuple[Dict[str, int], Dict[str, int]]:
+        client = getattr(policy, "client", None)
+        usage, served = getattr(client, "token_usage", None), getattr(client, "served_models", None)
+        return (dict(usage) if isinstance(usage, dict) else {}), (dict(served) if isinstance(served, dict) else {})
+
+    def items_for_event(event_id: str, records: Dict[tuple, Dict[str, Any]]):
+        idx = event_list.index(event_id)
+        memory: Dict[str, List[Dict[str, Any]]] = {}
+        for previous in event_list[:idx]:
+            for (e, a), rec in records.items():
+                if e == previous and rec["error"] is None:
+                    memory.setdefault(a, []).append({"event_id": e, "mechanism": rec["mechanism"]})
+        wanted = None if areas is None else {str(a) for a in areas.get(event_id, ())}
+        return [(c.area_id, c) for c in source(event_id, memory) if wanted is None or c.area_id in wanted]
+
+    def execute_item(policy: Any, _event_id: str, case: AreaCase):
+        before, served_before = counters(policy)
         started = time.perf_counter()
         try:
             d, error = policy.diagnose(case), None
         except Exception as exc:  # recorded and retried on the next run
             d, error = None, _redact(f"{type(exc).__name__}: {exc}")[:500]
-        after = dict(usage) if isinstance(usage, dict) else {}
+        after, served_after = counters(policy)
         rec = {
             "event_id": case.event_id,
             "area_id": case.area_id,
@@ -709,29 +872,24 @@ def run_policy_batch(
             "tokens": {k: after[k] - before.get(k, 0) for k in after},
             "seconds": round(time.perf_counter() - started, 3),
             "error": error,
+            # trace (addendum 12, recording only): cited evidence, failed checks, rejection type, tool outputs
+            "evidence": d.evidence if d else [],
+            "problems": [_redact(p) for p in d.problems] if d else [],
+            "rejection": d.rejection if d else None,
+            "calls": d.calls if d else [],
+            "served_models": {
+                k: v - served_before.get(k, 0) for k, v in served_after.items() if v != served_before.get(k, 0)
+            },
         }
-        with lock:
-            with out_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, default=float) + "\n")
-            records[(case.event_id, case.area_id)] = rec
-        return rec
+        trace = (
+            {"event_id": case.event_id, "area_id": case.area_id, "messages": d.transcript}
+            if d is not None and d.transcript is not None
+            else None
+        )
+        return rec, None, trace
 
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        for i, event_id in enumerate(event_ids):
-            memory: Dict[str, List[Dict[str, Any]]] = {}
-            for previous in event_ids[:i]:
-                for (e, a), rec in records.items():
-                    if e == previous and rec["error"] is None:
-                        memory.setdefault(a, []).append({"event_id": e, "mechanism": rec["mechanism"]})
-            wanted = None if areas is None else {str(a) for a in areas.get(event_id, ())}
-            todo = [
-                c
-                for c in source(event_id, memory)
-                if (wanted is None or c.area_id in wanted)
-                and records.get((event_id, c.area_id), {}).get("error", "missing") is not None
-            ]
-            list(pool.map(run, todo))
-    rows = [rec for (e, _), rec in records.items() if e in set(event_ids)]
+    records = BatchRunner(store, workers=workers).run_events(event_list, make_policy, items_for_event, execute_item)
+    rows = [rec for (e, _), rec in records.items() if e in set(event_list)]
     return pd.DataFrame(rows)
 
 
@@ -769,7 +927,7 @@ def summarise_batch(records: pd.DataFrame) -> Dict[str, Any]:
         return {"cases": 0}
     ok = records[records["error"].isna()]
     tokens = pd.DataFrame(list(ok["tokens"])) if len(ok) else pd.DataFrame()
-    return {
+    out = {
         "cases": int(len(records)),
         "errors": int(records["error"].notna().sum()),
         "rejected": int(ok["rejected"].fillna(False).astype(bool).sum()),
@@ -778,3 +936,17 @@ def summarise_batch(records: pd.DataFrame) -> Dict[str, Any]:
         "tokens": {str(k): int(v) for k, v in tokens.sum().items()} if not tokens.empty else {},
         "seconds": float(ok["seconds"].sum()) if len(ok) else 0.0,
     }
+    if "tools" in ok and len(ok):
+        dup_counts = ok["tools"].map(lambda t: len(t) - len(set(t)) if isinstance(t, list) else 0)
+        out["duplicate_tool_calls"] = int(dup_counts.sum())
+        out["cases_with_duplicate_tools"] = int((dup_counts > 0).sum())
+    if "rejection" in ok and len(ok):  # trace fields (addendum 12); absent in runs recorded before them
+        out["rejections_by_type"] = {str(k): int(v) for k, v in ok["rejection"].dropna().value_counts().items()}
+        cited = ok["evidence"].map(lambda e: len(e) if isinstance(e, list) else 0)
+        out["mean_citations"] = float(cited.mean())
+        served: Dict[str, int] = {}
+        for item in ok.get("served_models", pd.Series(dtype=object)):
+            for k, v in (item or {}).items():
+                served[k] = served.get(k, 0) + int(v)
+        out["served_models"] = served
+    return out

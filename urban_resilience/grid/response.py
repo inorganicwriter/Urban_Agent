@@ -556,35 +556,37 @@ def placebo_test(
         summary["status"] = "insufficient_placebos"
         return summary
     columns = {}
-    for m in PRIMARY:
-        stack = np.vstack(null[m])  # (P, N)
-        value = event.metrics[m].to_numpy()
-        mean, sd = np.nanmean(stack, axis=0), np.nanstd(stack, axis=0, ddof=1)
-        with np.errstate(all="ignore"):
-            columns[f"{m}_z"] = (value - mean) / np.where(sd > 0, sd, np.nan)
-        exceed = np.sum(stack >= value[None, :], axis=0)
-        columns[f"{m}_p"] = (1 + exceed) / (1 + np.isfinite(stack).sum(axis=0))
-        columns[f"{m}_null_mean"] = mean
-    summary["status"] = "ok"
-    # Per-unit noise of the smoothed deficit on ordinary days, pooled over placebo hours after onset.
-    columns["deficit_noise_sd"] = np.nanstd(np.vstack(noise_abs), axis=0)
-    columns["rel_deficit_noise_sd"] = np.nanstd(np.vstack(noise_rel), axis=0)
-    for m in PRIMARY:
-        columns[f"excess_{m}"] = event.metrics[m].to_numpy() - columns[f"{m}_null_mean"]
-    summary["per_unit"] = pd.DataFrame(columns, index=event.metrics.index)
-    summary["null_stack"] = {m: np.vstack(null[m]).astype(np.float32) for m in PRIMARY}  # (P, N), not JSON
-    # Citywide check: share of units with z > 2 at the event vs the same share on each placebo, where each
-    # placebo is scored against the remaining placebos (leave-one-out). Works with few placebos, unlike p <= 0.05
-    # whose floor is 1 / (1 + n_placebos).
-    for m in PRIMARY:
-        stack = np.vstack(null[m])
-        loo_shares = []
-        for k in range(len(specs)):
-            rest = np.delete(stack, k, axis=0)
-            sd = np.nanstd(rest, axis=0, ddof=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # unsupported units are all-NaN by design
+        for m in PRIMARY:
+            stack = np.vstack(null[m])  # (P, N)
+            value = event.metrics[m].to_numpy()
+            mean, sd = np.nanmean(stack, axis=0), np.nanstd(stack, axis=0, ddof=1)
             with np.errstate(all="ignore"):
-                z_k = (stack[k] - np.nanmean(rest, axis=0)) / np.where(sd > 0, sd, np.nan)
-            loo_shares.append(_share_above(z_k, 2.0))
-        summary[f"{m}_share_z2_event"] = _share_above(columns[f"{m}_z"], 2.0)
-        summary[f"{m}_share_z2_placebo"] = loo_shares
+                columns[f"{m}_z"] = (value - mean) / np.where(sd > 0, sd, np.nan)
+            exceed = np.sum(stack >= value[None, :], axis=0)
+            columns[f"{m}_p"] = (1 + exceed) / (1 + np.isfinite(stack).sum(axis=0))
+            columns[f"{m}_null_mean"] = mean
+        summary["status"] = "ok"
+        # Per-unit noise of the smoothed deficit on ordinary days, pooled over placebo hours after onset.
+        columns["deficit_noise_sd"] = np.nanstd(np.vstack(noise_abs), axis=0)
+        columns["rel_deficit_noise_sd"] = np.nanstd(np.vstack(noise_rel), axis=0)
+        for m in PRIMARY:
+            columns[f"excess_{m}"] = event.metrics[m].to_numpy() - columns[f"{m}_null_mean"]
+        summary["per_unit"] = pd.DataFrame(columns, index=event.metrics.index)
+        summary["null_stack"] = {m: np.vstack(null[m]).astype(np.float32) for m in PRIMARY}  # (P, N), not JSON
+        # Citywide check: share of units with z > 2 at the event vs the same share on each placebo, where each
+        # placebo is scored against the remaining placebos (leave-one-out). Works with few placebos, unlike p <= 0.05
+        # whose floor is 1 / (1 + n_placebos).
+        for m in PRIMARY:
+            stack = np.vstack(null[m])
+            loo_shares = []
+            for k in range(len(specs)):
+                rest = np.delete(stack, k, axis=0)
+                sd = np.nanstd(rest, axis=0, ddof=1)
+                with np.errstate(all="ignore"):
+                    z_k = (stack[k] - np.nanmean(rest, axis=0)) / np.where(sd > 0, sd, np.nan)
+                loo_shares.append(_share_above(z_k, 2.0))
+            summary[f"{m}_share_z2_event"] = _share_above(columns[f"{m}_z"], 2.0)
+            summary[f"{m}_share_z2_placebo"] = loo_shares
     return summary

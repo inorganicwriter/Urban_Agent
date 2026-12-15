@@ -304,14 +304,13 @@ def run_phase2(
     scales: Iterable[int] = (500, 1000, 2000), rebuild_registry: bool = True, include_expanded: bool = True
 ) -> Dict[str, Any]:
     """Rebuilds the event registry (optionally) and the targets of every eligible event and panel."""
-    from urban_resilience.data.beijing_loader import BeijingSpatialDataLoader
     from urban_resilience.data.gridded_precip import GriddedPrecip
-    from urban_resilience.grid.build import load_panel
+    from urban_resilience.grid.build import load_panel, load_registry
 
     precip = GriddedPrecip()
     base = load_panel(500)
     if rebuild_registry or not EVENT_REGISTRY.is_file():
-        build_grid_event_registry(base, precip, BeijingSpatialDataLoader().load_registry())
+        build_grid_event_registry(base, precip, load_registry())
     all_events = load_grid_events(eligible_only=False)
     eligible = load_grid_events(eligible_only=True)
     blocked = wet_and_event_dates(precip.city_daily(), all_events)

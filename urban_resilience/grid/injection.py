@@ -114,20 +114,19 @@ def host_windows(panel: GridPanel, spec: EventSpec, exclude_dates, max_weeks: in
     return HostWindows(spec.event_id, panel, results, stacks)
 
 
-def load_hosts(event_id: str, scale_m: int = 2000) -> HostWindows:
+def load_hosts(event_id: str, scale_m: int = 2000, bundle=None) -> HostWindows:
     """Host windows with the exclusions of ``targets.build_event_targets`` (wet days, events, holidays)."""
-    from urban_resilience.data.gridded_precip import GriddedPrecip
-    from urban_resilience.grid.baseline import load_calendar_exclusions
-    from urban_resilience.grid.build import load_panel
+    from urban_resilience.data import default_beijing_bundle
     from urban_resilience.grid.events import wet_and_event_dates
-    from urban_resilience.grid.targets import HOLIDAYS, load_grid_events
 
-    all_events = load_grid_events(eligible_only=False)
+    data_bundle = bundle or default_beijing_bundle()
+    all_events = data_bundle.events.load_events(eligible_only=False)
     spec = next(e for e in all_events if e.event_id == event_id)
-    blocked = wet_and_event_dates(GriddedPrecip().city_daily(), all_events)
-    exclude = set(pd.Timestamp(d) for d in blocked) | set(load_calendar_exclusions(HOLIDAYS, holiday_pad_days=1))
+    gp = data_bundle.load_precip(year=int(spec.onset.year))
+    blocked = wet_and_event_dates(gp.city_daily(), all_events)
+    exclude = set(pd.Timestamp(d) for d in blocked) | set(data_bundle.calendar.calendar_exclusions(holiday_pad_days=1))
     own = {pd.Timestamp(d) for d in spec.window(spec.onset.tz).date}
-    return host_windows(load_panel(scale_m), spec, (exclude - own) | own)
+    return host_windows(data_bundle.load_panel(f"{scale_m}m"), spec, (exclude - own) | own)
 
 
 def _neighbours(cells: pd.DataFrame) -> Tuple[np.ndarray, np.ndarray]:
@@ -423,7 +422,7 @@ def run_semi_synthetic(
     event_ids: Sequence[str],
     policies: Dict[str, Callable[[], Any]],
     out_dir: Path,
-    scale_m: int = 2000,
+    scale_m: int = 1000,
     seed: int = 0,
     workers: int = 4,
     sample: Optional[pd.DataFrame] = None,
@@ -531,6 +530,7 @@ def train_learned_policy(calibration_dir: Path):
 
 
 MAIN_AGENT = "llm_agent_learned_estimate"
+SINGLE_SHOT = "llm_single_shot_learned_estimate"  # exploratory baseline (addendum 12)
 # E4 (addendum 10): variants of the main agent; "no_text" only runs when text evidence is connected
 E4_VARIANTS: Dict[str, Dict[str, Any]] = {
     "llm_agent_no_learned_estimate": {"learned": False},
@@ -547,13 +547,18 @@ def run_llm_semi_synthetic(
     per_stratum: int = 40,
     workers: int = 8,
     seed: int = 0,
-    scale_m: int = 2000,
+    scale_m: int = 1000,
     leave_host_out: bool = True,
     n_boot: int = 1000,
     variants: Optional[Dict[str, Dict[str, Any]]] = None,
     text=None,
+    single_shot: bool = False,
 ) -> Dict[str, Any]:
     """E3 (and E4) with the LLM agent on a stratified sample (host event x truth), against the non-LLM policies.
+
+    ``single_shot`` adds the exploratory baseline of addendum 12 (``SingleShotMechanismPolicy``: the main agent's tools,
+    including ``learned_estimate``, all called up front and answered in one reply), scored on the same sample and
+    reported under ``exploratory``; it does not enter the pre-registered comparisons.
 
     The main agent (``MAIN_AGENT``) gets every mechanism tool plus ``learned_estimate``. With ``leave_host_out``
     (calibration) the classifier behind that tool -- and the ``learned_classifier`` comparator -- is trained on the
@@ -569,6 +574,7 @@ def run_llm_semi_synthetic(
         LearnedMechanismPolicy,
         LLMMechanismPolicy,
         RandomMechanismPolicy,
+        SingleShotMechanismPolicy,
         stratified_sample,
         summarise_batch,
     )
@@ -620,6 +626,10 @@ def run_llm_semi_synthetic(
                 drop_tools=spec.get("drop_tools", ()),
                 conflict_step=spec.get("conflict_step", True),
             )
+        if single_shot:
+            policies[SINGLE_SHOT] = lambda learned=learned: SingleShotMechanismPolicy(
+                make_client(), extra_tools={"learned_estimate": learned.as_tool()}, tool_notes=LEARNED_NOTE
+            )
         for name, make in policies.items():
             run_policy_batch(
                 list(cases),
@@ -647,7 +657,8 @@ def run_llm_semi_synthetic(
         "runs": {},
     }
     diagnoses = {}
-    for name in ["fixed_order", "random_order", "learned_classifier", *agents]:
+    exploratory = [SINGLE_SHOT] if single_shot else []
+    for name in ["fixed_order", "random_order", "learned_classifier", *agents, *exploratory]:
         records = pd.DataFrame(list(load_batch_records(out_dir / f"{name}.jsonl").values()))
         records = records.merge(sample[["event_id", "area_id"]], on=["event_id", "area_id"])
         report["runs"][name] = summarise_batch(records)
@@ -661,5 +672,12 @@ def run_llm_semi_synthetic(
     report["ablations_vs_main"] = {
         name: paired_bootstrap(diagnoses[name], llm, scored_truth, n_boot) for name in agents if name != MAIN_AGENT
     }
+    if single_shot:  # addendum 12: exploratory, outside the pre-registered comparisons
+        shot = diagnoses[SINGLE_SHOT]
+        report["exploratory"] = {
+            "policies": exploratory,
+            "single_shot_vs_main": paired_bootstrap(shot, llm, scored_truth, n_boot),
+            "single_shot_vs_learned": paired_bootstrap(shot, diagnoses["learned_classifier"], scored_truth, n_boot),
+        }
     (out_dir / "report.json").write_text(json.dumps(report, indent=2, default=float), encoding="utf-8")
     return report

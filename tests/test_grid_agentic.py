@@ -149,7 +149,7 @@ def test_router_and_scoring_run_end_to_end():
     data = _event_data()
     cases, _ = build_cases(data, "excess_cumulative_loss", budget=80, kind="ridge")
     observed = data.frame["excess_cumulative_loss"].to_dict()
-    router = LearnedRouter().fit(cases, observed)
+    router = LearnedRouter().fit(cases, [observed[c.unit_id] for c in cases])
     decisions = [router.decide(c) for c in cases]
     scores = score_policy(cases, decisions, observed)
     assert scores["cases"] == 80 and 0 <= scores["adjust_share"] <= 1 and scores["abstain_share"] == 0

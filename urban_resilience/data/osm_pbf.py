@@ -9,7 +9,33 @@ from typing import Any, Dict, List
 import osmium
 
 from urban_resilience.config import ProjectPaths
-from urban_resilience.data.beijing_context_builder import poi_category
+
+
+def poi_category(tags: Dict[str, Any]) -> str | None:
+    """Coarse POI category of an OSM element (None = not a POI of interest)."""
+    amenity, shop, office = tags.get("amenity", ""), tags.get("shop", ""), tags.get("office", "")
+    railway, highway, public_transport = tags.get("railway", ""), tags.get("highway", ""), tags.get("public_transport", "")
+    if amenity in ("hospital", "clinic", "doctors", "pharmacy"):
+        return "medical"
+    if amenity in ("school", "university", "college", "kindergarten", "library"):
+        return "education"
+    if amenity in ("restaurant", "cafe", "fast_food", "food_court", "bar", "pub"):
+        return "food"
+    if (
+        railway in ("station", "halt", "tram_stop")
+        or highway == "bus_stop"
+        or public_transport in ("station", "platform", "stop_position")
+    ):
+        return "transit"
+    if amenity in ("bus_station", "ferry_terminal", "aerodrome"):
+        return "transit"
+    if office or amenity in ("office", "coworking"):
+        return "office"
+    if amenity in ("marketplace", "bank", "mall") or shop:
+        return "commercial"
+    if amenity in ("residential", "apartments", "dormitory"):
+        return "residential"
+    return None
 
 
 class BeijingOSMHandler(osmium.SimpleHandler):
@@ -51,24 +77,6 @@ class BeijingOSMHandler(osmium.SimpleHandler):
             self.poi.append(base)
         if "highway" in tags or "railway" in tags or "public_transport" in tags:
             self.roads.append({**base, "geometry": coordinates})
-
-
-def convert_bbbike_pbf() -> None:
-    raw = ProjectPaths.DATA_DIR / "beijing_sources" / "raw"
-    source = raw / "beijing_bbbike.osm.pbf"
-    handler = BeijingOSMHandler()
-    handler.apply_file(
-        source,
-        locations=True,
-        filters=[osmium.filter.KeyFilter("amenity", "shop", "office", "railway", "highway", "public_transport")],
-    )
-    for kind, elements in (("poi", handler.poi), ("roads", handler.roads)):
-        target = raw / f"osm_{kind}_bbbike_current.json"
-        target.write_text(
-            json.dumps({"elements": elements}, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        print(f"Wrote {target}: {len(elements)} elements")
 
 
 def convert_geofabrik_beijing_pbf() -> None:

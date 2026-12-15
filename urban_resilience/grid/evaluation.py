@@ -86,7 +86,7 @@ MIN_PRE_EVENT_DAILY = 300.0  # analysis inclusion, judged on pre-event activity 
 
 def load_event_data(
     event_id: str,
-    panel: str = "expanded",
+    panel: str = "1000m",
     primary_units_only: bool = True,
     min_pre_event_daily: Optional[float] = MIN_PRE_EVENT_DAILY,
 ) -> EventData:
@@ -103,9 +103,20 @@ def load_event_data(
     if panel == "expanded":
         cells = pd.read_csv(GRID / "expanded_500m" / "cells.csv", index_col="unit_id", dtype={"unit_id": str})
     else:
-        from urban_resilience.grid.build import load_panel
+        cells = None
+        try:
+            from urban_resilience.grid.build import load_panel
 
-        cells = load_panel(int(panel[:-1])).cells
+            loaded = load_panel(int(panel[:-1])).cells
+            if len(targets.index.intersection(loaded.index)) > 0 and {"x_km", "y_km"} <= set(loaded.columns):
+                cells = loaded
+        except Exception:
+            cells = None
+        if cells is None:
+            cells = targets[["longitude", "latitude"]].copy()
+            lat0 = float(cells["latitude"].mean())
+            cells["x_km"] = (cells["longitude"] - cells["longitude"].min()) * 111.320 * np.cos(np.radians(lat0))
+            cells["y_km"] = (cells["latitude"] - cells["latitude"].min()) * 110.574
     if min_pre_event_daily is not None and "m_log_volume" in features:
         # The expanded panel's whole-period threshold reads post-event days; inclusion here uses only the
         # pre-event mean daily inflow (m_log_volume = log1p of it, computed before the cut-off).
@@ -144,7 +155,7 @@ def make_model(kind: str):
     if kind == "lightgbm":
         import lightgbm as lgb
 
-        return lgb.LGBMRegressor(**LGBM_PARAMS)
+        return lgb.LGBMRegressor(**LGBM_PARAMS, n_jobs=4)
     if kind == "ridge":
         return make_pipeline(
             SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True),
@@ -225,15 +236,23 @@ def bootstrap_delta(
     return deltas
 
 
-def citywide_shock_gate(event_id: str, panel: str = "500m") -> Dict[str, Any]:
-    """Pre-registered gate: share of units with absolute excess cumulative loss z > 2 above the placebo p95."""
+def citywide_shock_gate(event_id: str, panel: str = "1000m", metric: Optional[str] = None) -> Dict[str, Any]:
+    """Citywide shock gate: share of units with absolute shock/cumulative loss z > 2 above the placebo p95.
+
+    ``metric=None`` uses ``shock_loss`` when available (addendum 11, D5); ``metric="cumulative_loss"`` is the gate as
+    pre-registered in section 3, reported alongside it (addendum 11.5).
+    """
     summary = json.loads((GRID / "targets" / event_id / panel / "summary.json").read_text(encoding="utf-8"))
     placebo = summary["placebo"]
     if placebo.get("status") != "ok":
         return {"passed": False, "reason": placebo.get("status")}
-    event_share = placebo["cumulative_loss_share_z2_event"]
-    p95 = float(np.quantile(placebo["cumulative_loss_share_z2_placebo"], 0.95))
-    return {"passed": bool(event_share > p95), "event_share": event_share, "placebo_p95": p95}
+    if metric is None:
+        metric = "shock_loss" if "shock_loss_share_z2_event" in placebo else "cumulative_loss"
+    if f"{metric}_share_z2_event" not in placebo:
+        return {"passed": False, "metric": metric, "reason": f"{metric} shares not in the summary"}
+    event_share = placebo[f"{metric}_share_z2_event"]
+    p95 = float(np.quantile(placebo[f"{metric}_share_z2_placebo"], 0.95))
+    return {"passed": bool(event_share > p95), "metric": metric, "event_share": event_share, "placebo_p95": p95}
 
 
 def decide(lo: float, hi: float) -> str:
@@ -260,7 +279,7 @@ class EvaluationConfig:
     """Which events to train and evaluate on, in calibration or test mode, and with which models and targets."""
 
     mode: str = "calibration"  # or "test"
-    panel: str = "expanded"
+    panel: str = "1000m"
     train_events: Sequence[str] = ()
     eval_events: Sequence[str] = ()
     event_groups: Dict[str, str] = field(default_factory=dict)  # event -> group (events <= 10 days apart)
@@ -272,7 +291,7 @@ class EvaluationConfig:
 def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dict[str, Any]:
     """Runs H-A1 and H-A2 for every model and target of ``config`` and writes per-event and summary results."""
     rng = np.random.default_rng(SEED)
-    gates = {e: citywide_shock_gate(e) for e in config.eval_events}
+    gates = {e: citywide_shock_gate(e, config.panel) for e in config.eval_events}
     if config.mode == "test":  # events without a detectable citywide shock are reported but not tested
         config.eval_events = [e for e in config.eval_events if gates[e]["passed"]]
     data = {e: load_event_data(e, config.panel) for e in set(config.train_events) | set(config.eval_events)}
@@ -354,12 +373,17 @@ def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dic
     return result
 
 
-def calibration_config(panel: str = "expanded", n_boot: int = N_BOOT) -> EvaluationConfig:
+def calibration_config(
+    panel: str = "1000m", n_boot: int = N_BOOT, event_ids: Optional[Sequence[str]] = None
+) -> EvaluationConfig:
     """Evaluation over the calibration events, grouping events less than 10 days apart."""
     from urban_resilience.grid.targets import load_grid_events
+    from urban_resilience.grid.test_run import CALIBRATION_EVENTS
 
-    events = [e.event_id for e in load_grid_events()]
-    onsets = {e.event_id: e.onset for e in load_grid_events()}
+    loaded = load_grid_events()
+    allowed = set(CALIBRATION_EVENTS) if event_ids is None else set(event_ids)
+    events = [e.event_id for e in loaded if e.event_id in allowed]
+    onsets = {e.event_id: e.onset for e in loaded if e.event_id in allowed}
     groups, current, last = {}, 0, None
     for event in sorted(events, key=lambda e: onsets[e]):
         if last is not None and (onsets[event] - onsets[last]).days > 10:
@@ -369,32 +393,29 @@ def calibration_config(panel: str = "expanded", n_boot: int = N_BOOT) -> Evaluat
     return EvaluationConfig("calibration", panel, events, events, groups, n_boot)
 
 
-def _feature_context(panel_name: str) -> Dict[str, Any]:
+def _feature_context(panel_name: str, bundle=None) -> Dict[str, Any]:
     """Everything build_event_features needs for one panel (mirrors features.run_phase3)."""
-    from urban_resilience.data.gridded_precip import GriddedPrecip
-    from urban_resilience.grid.baseline import load_adjusted_workdays, load_holiday_dates
-    from urban_resilience.grid.build import load_panel
+    from urban_resilience.data import default_beijing_bundle
     from urban_resilience.grid.events import wet_dates
-    from urban_resilience.grid.panel import GridPanel
-    from urban_resilience.grid.static_features import static_features_for_panels
-    from urban_resilience.grid.targets import HOLIDAYS
 
-    panel = GridPanel.load(GRID / "expanded_500m") if panel_name == "expanded" else load_panel(int(panel_name[:-1]))
-    static = static_features_for_panels(load_panel(500).cells, {panel_name: panel})[panel_name]
-    precip = GriddedPrecip()
+    data_bundle = bundle or default_beijing_bundle(grid_root=GRID)
+    panel = data_bundle.load_panel(panel_name)
+    static = data_bundle.load_static(panel_name, panel.unit_ids)
+    year = int(panel.timestamps[0].year) if len(panel.timestamps) else None
+    precip = data_bundle.load_precip(year=year)
     return {
         "panel": panel,
         "static": static,
         "precip": precip,
         "wet": wet_dates(precip.city_daily(), city_mm=2.0, point_mm=10.0),
-        "holidays": load_holiday_dates(HOLIDAYS),
-        "adjusted": load_adjusted_workdays(HOLIDAYS),
+        "holidays": data_bundle.calendar.holiday_dates(),
+        "adjusted": data_bundle.calendar.adjusted_workdays(),
     }
 
 
 def placebo_benchmark(
     event_id: str,
-    panel_name: str = "expanded",
+    panel_name: str = "1000m",
     metric: str = "cumulative_loss",
     kind: str = "lightgbm",
     context: Optional[Dict[str, Any]] = None,

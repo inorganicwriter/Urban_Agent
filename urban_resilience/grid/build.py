@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -17,11 +18,19 @@ DEFAULT_OUTPUT = ProjectPaths.OUTPUTS_DIR / "grid"
 DEFAULT_SCALES = (500, 1000, 2000)
 
 
-def _registry() -> Dict[str, Any]:
-    from urban_resilience.data.beijing_loader import BeijingSpatialDataLoader
+def registry_path() -> Path:
+    """The Gaode mobility registry (``URBAN_BEIJING_REGISTRY`` overrides the default location)."""
+    configured = os.environ.get("URBAN_BEIJING_REGISTRY")
+    return Path(configured) if configured else ProjectPaths.DATA_DIR / "AI_Resilience" / "beijing_registry.json"
 
-    loader = BeijingSpatialDataLoader()
-    return {"registry": loader.load_registry(), "root": loader.root}
+
+def load_registry() -> Dict[str, Any]:
+    """Registry contents; file paths in it are relative to the registry's folder."""
+    return json.loads(registry_path().read_text(encoding="utf-8"))
+
+
+def _registry() -> Dict[str, Any]:
+    return {"registry": load_registry(), "root": registry_path().parent}
 
 
 def summarize_panel(panel: GridPanel) -> Dict[str, Any]:

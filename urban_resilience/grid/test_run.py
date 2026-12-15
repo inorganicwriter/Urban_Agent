@@ -2,13 +2,22 @@
 
 ``run_test`` evaluates the test events once and writes everything under ``outputs/grid/test_run/``:
 
-* ``h_a/`` -- hypothesis A (``evaluation.evaluate`` in test mode, plus the placebo-benchmarked primary test);
+* ``h_a/`` -- hypothesis A (``evaluation.evaluate`` in test mode, plus the placebo-benchmarked primary test under the
+  current and the pre-registered citywide gate);
 * ``e1.json`` -- identifiability shares and the city-level shock loss per event (descriptive);
-* ``e3/`` -- the semi-synthetic mechanism test with the LLM agent and the E4 ablations;
+* ``e3/`` -- the semi-synthetic mechanism test with the LLM agent, the E4 ablations and (exploratory, addendum 12) the
+  single-shot LLM baseline;
+* ``hard_cases/`` -- H-B on hard cases (addendum 4, restored by addendum 13): fixed, random, learned router and LLM
+  controllers on the 200 flagged units per event, and the paired comparison of the LLM with the best non-LLM one;
 * ``real/`` -- diagnoses on the real test events: fixed rules and classifier on every area, the LLM agent with and
-  without memory on a fixed sample of areas, and their agreement (descriptive);
+  without memory on a fixed sample of areas, and their agreement (descriptive); (exploratory) the LLM agent without
+  impact records on areas sampled by record status;
 * ``external_check.json`` -- areas with and without impact records (when the impact ledger is connected);
-* ``manifest.json`` -- code commit, data and ledger hashes, settings, and the SHA-256 of every output file.
+* ``manifest.json`` -- code commit, input hashes, environment, LLM settings and served model versions, and the
+  SHA-256 of every output file.
+
+LLM runs keep a trace per case (cited evidence, failed checks, rejection type, tool outputs) and the full exchange in
+``<run>.transcripts.jsonl``.
 
 Prerequisites (data integration, not part of the run): the panels, event registry, targets and features have been
 rebuilt with the test-period data (``prepare_beijing_data.py build-grid-panel``, ``build-grid-expanded``,
@@ -24,8 +33,11 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import platform
 import subprocess
+import sys
 from typing import Any, Callable, Dict, List, Optional, Sequence
+import zlib
 
 import numpy as np
 import pandas as pd
@@ -40,7 +52,13 @@ CALIBRATION_SYNTHETIC = GRID / "evaluation" / "calibration" / "synthetic"
 PER_STRATUM = 40  # addendum 8
 MEMORY_AREAS = 150  # areas sampled once (seed 0) for the with/without-memory comparison on real events
 TOKENS_PER_CASE = 7400  # calibration average, for the cost estimate only
+TOKENS_PER_SINGLE_SHOT = 3500  # rough guess (one reply over every tool output), for the cost estimate only
 BEYOND_CITY = ("local_exposure_loss", "functional_sensitivity_loss")
+EXTERNAL_ARM = "llm_no_impacts"  # addendum 12: the main agent without impact records, for the external check
+EXTERNAL_PER_GROUP = 100  # areas with and without impact records per event in that arm (seed 0)
+PACKAGES = ("numpy", "pandas", "scipy", "scikit-learn", "lightgbm", "geopandas", "shapely", "pyproj")
+HARD_CASE_BUDGET = 200  # addendum 4: flagged units per event
+HARD_CASE_TARGET = "excess_cumulative_loss"  # addendum 4
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -48,11 +66,12 @@ BEYOND_CITY = ("local_exposure_loss", "functional_sensitivity_loss")
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def test_event_ids() -> List[str]:
+def test_event_ids(bundle=None) -> List[str]:
     """Eligible events of the registry that are not calibration events."""
-    from urban_resilience.grid.targets import load_grid_events
+    from urban_resilience.data import default_beijing_bundle
 
-    return [e.event_id for e in load_grid_events() if e.event_id not in CALIBRATION_EVENTS]
+    data_bundle = bundle or default_beijing_bundle()
+    return data_bundle.test_event_ids()
 
 
 def sha256_file(path: Path) -> str:
@@ -73,21 +92,114 @@ def git_state(root: Path = ProjectPaths.ROOT_DIR) -> Dict[str, Any]:
     return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--untracked-files=no"))}
 
 
-def estimate_llm_cases(n_events: int, per_stratum: int, n_variants: int, memory_areas: int) -> Dict[str, int]:
-    """Number of LLM cases and approximate tokens of a test run, for the confirmation step."""
+def estimate_llm_cases(
+    n_events: int,
+    per_stratum: int,
+    n_variants: int,
+    memory_areas: int,
+    single_shot: bool = False,
+    external_cases: int = 0,
+    hard_cases: int = 0,
+) -> Dict[str, int]:
+    """Number of LLM cases and approximate tokens of a test run, for the confirmation step.
+
+    ``single_shot`` and ``external_cases`` (an upper bound) count the exploratory arms of addendum 12; ``hard_cases``
+    the H-B hard cases (addendum 4, at most the budget per event).
+    """
     e3 = n_events * 6 * per_stratum * (1 + n_variants)
     real = memory_areas * n_events * 2
+    shot = n_events * 6 * per_stratum if single_shot else 0
     return {
         "e3_e4_cases": e3,
         "real_event_cases": real,
-        "total_cases": e3 + real,
-        "approx_tokens": (e3 + real) * TOKENS_PER_CASE,
+        "hard_cases": hard_cases,
+        "single_shot_cases": shot,
+        "external_arm_cases": external_cases,
+        "total_cases": e3 + real + hard_cases + shot + external_cases,
+        "approx_tokens": (e3 + real + hard_cases + external_cases) * TOKENS_PER_CASE + shot * TOKENS_PER_SINGLE_SHOT,
     }
+
+
+def input_hashes(event_ids: Sequence[str], panel: str = "1000m") -> Dict[str, str]:
+    """SHA-256 of every input a run reads: the panel, targets and features of the calibration and given events, static
+    features, rainfall, event registry and calendar (paths relative to the project root; missing files are skipped)."""
+    from urban_resilience.grid.targets import EVENT_REGISTRY, HOLIDAYS, TARGETS_DIR
+
+    sources = ProjectPaths.DATA_DIR / "beijing_sources"
+    files: List[Path] = [
+        EVENT_REGISTRY,
+        HOLIDAYS,
+        sources / "gridded_hourly_precip.npz",
+        sources / "gridded_hourly_precip_2026.npz",
+        GRID / "features" / f"static_{panel}.csv",
+    ]
+    files += sorted(p for p in (GRID / f"inflow_{panel}").rglob("*") if p.is_file())
+    for event_id in dict.fromkeys([*CALIBRATION_EVENTS, *event_ids]):
+        files += [TARGETS_DIR / event_id / panel / name for name in ("units.csv", "summary.json")]
+        files.append(GRID / "features" / event_id / panel / "features.csv")
+    root = ProjectPaths.ROOT_DIR
+    out = {}
+    for path in files:
+        if Path(path).is_file():
+            try:
+                key = Path(path).resolve().relative_to(root.resolve()).as_posix()
+            except ValueError:
+                key = Path(path).as_posix()
+            out[key] = sha256_file(path)
+    return out
+
+
+def environment() -> Dict[str, Any]:
+    """Python, platform and the versions of the packages the results depend on."""
+    from importlib import metadata
+
+    versions = {}
+    for name in PACKAGES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = None
+    return {"python": sys.version.split()[0], "platform": platform.platform(), "packages": versions}
+
+
+def llm_settings(model_label: str) -> Dict[str, Any]:
+    """The LLM settings of a run, without credentials: provider host, model names, sampling and the call budget."""
+    import os
+    from urllib.parse import urlparse
+
+    from urban_resilience.grid.mechanism_agent import MAX_CALLS
+
+    base = os.environ.get("URBAN_LLM_BASE_URL", "")
+    return {
+        "model_label": model_label,
+        "model_env": os.environ.get("URBAN_LLM_MODEL"),
+        "base_url_host": urlparse(base).netloc or None,
+        "temperature": 0.0,
+        "max_tokens": 2048,
+        "max_tool_calls": MAX_CALLS,
+    }
+
+
+def served_models(out: Path) -> Dict[str, int]:
+    """Replies per model version the provider reported serving, summed over every run file under ``out``."""
+    totals: Dict[str, int] = {}
+    for path in Path(out).rglob("*.jsonl"):
+        if path.name.endswith(".transcripts.jsonl"):
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            for k, v in (json.loads(line).get("served_models") or {}).items():
+                totals[k] = totals.get(k, 0) + int(v)
+    return totals
 
 
 class ScriptedRuleClient:
     """Offline stand-in for the LLM (rehearsals, tests): calls the rule tree's tools in order, then answers with the
-    rule tree's conclusion, citing one recorded value. It exercises the agent loop without any network call."""
+    rule tree's conclusion, citing one recorded value. It exercises the agent loop without any network call.
+
+    It serves both agents: the mechanism agent (``rule_diagnosis``) and the H-B hard-case controller
+    (``agentic.rule_decision`` over the tools in ``agentic.FIXED_ORDER``)."""
 
     ORDER = ("data_quality", "loss_profile", "redistribution", "postponement", "rain_exposure", "land_use")
 
@@ -95,23 +207,69 @@ class ScriptedRuleClient:
         self.token_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
     def complete_json(self, messages: List[Dict[str, str]], **_: Any) -> Dict[str, Any]:
-        from urban_resilience.grid.mechanism_agent import AreaCase, EvidenceLedger, rule_diagnosis
-
         tokens = sum(len(m.get("content", "")) for m in messages) // 4
         self.token_usage["prompt_tokens"] += tokens
         self.token_usage["total_tokens"] += tokens + 20
         self.token_usage["completion_tokens"] += 20
+
+        def restore(output: Dict[str, Any]) -> Dict[str, Any]:
+            return {k: (float("nan") if v is None else v) for k, v in output.items()}
+
+        if messages and messages[0].get("content", "").startswith("You resolve hard cases"):
+            return self._hard_case(messages)
+        first = json.loads(messages[1]["content"]) if len(messages) > 1 else {}
+        if "tool_outputs" in first:  # single-shot baseline: every output arrives at once
+            return self._final([(o["call_id"], restore(o["output"])) for o in first["tool_outputs"]])
         outputs = []
         for m in messages[2:]:
             if m["role"] == "user":
                 payload = json.loads(m["content"])
-                outputs.append(
-                    (payload["call_id"], {k: (float("nan") if v is None else v) for k, v in payload["output"].items()})
-                )
+                outputs.append((payload["call_id"], restore(payload["output"])))
         called = [cid.split("_", 2)[2] for cid, _ in outputs]
         for tool in self.ORDER:
             if tool not in called:
                 return {"action": "call_tool", "tool": tool}
+        return self._final(outputs)
+
+    @staticmethod
+    def _hard_case(messages: List[Dict[str, str]]) -> Dict[str, Any]:
+        """H-B protocol: the fixed tool order, then the deterministic resolution rule on the recorded outputs."""
+        from urban_resilience.grid.agentic import FIXED_ORDER, ToolLedger, UnitCase, rule_decision
+
+        head = json.loads(messages[1]["content"])
+        outputs = [json.loads(m["content"]) for m in messages[2:] if m["role"] == "user"]
+        called = [o["call_id"].split("_", 2)[2] for o in outputs]
+        for tool in FIXED_ORDER:
+            if tool not in called:
+                return {"action": "call_tool", "tool": tool}
+        by_tool = {o["call_id"].split("_", 2)[2]: o["output"] for o in outputs}
+        case = UnitCase(
+            unit_id=str(head["unit_id"]),
+            base_pred=float(head["base_prediction"]),
+            pred_a=float(by_tool["model_disagreement"]["without_mobility"]),
+            neighbour_pred=float(by_tool["neighbourhood"]["neighbour_mean_prediction"]),
+            residual_sd=float(head["sd"]),
+            features={},
+        )
+        ledger = ToolLedger(case)
+        for o in outputs:
+            ledger.calls[o["call_id"]] = {"tool": o["call_id"].split("_", 2)[2], "output": o["output"]}
+        decision = rule_decision(case, ledger)
+        cid = outputs[0]["call_id"]
+        key = next(iter(outputs[0]["output"]))
+        return {
+            "action": "final",
+            "decision": decision.action,
+            "value": decision.value,
+            "evidence": [{"call_id": cid, "key": key, "value": outputs[0]["output"][key]}],
+            "rationale": decision.rationale,
+        }
+
+    @staticmethod
+    def _final(outputs: List[tuple]) -> Dict[str, Any]:
+        """The rule tree's conclusion on the given tool outputs, citing one recorded value."""
+        from urban_resilience.grid.mechanism_agent import AreaCase, EvidenceLedger, rule_diagnosis
+
         ledger = EvidenceLedger(AreaCase("scripted", "scripted", {}))
         for cid, out in outputs:
             ledger.calls[cid] = {"tool": cid.split("_", 2)[2], "output": out}
@@ -134,7 +292,7 @@ class ScriptedRuleClient:
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def e1_summary(event_ids: Sequence[str], panels: Sequence[str] = ("expanded", "2000m")) -> Dict[str, Any]:
+def e1_summary(event_ids: Sequence[str], panels: Sequence[str] = ("1000m",)) -> Dict[str, Any]:
     """Identifiability shares (event vs placebo 95th percentile) and city-level shock loss (addendum 7)."""
     from urban_resilience.grid.mechanism_agent import IDENTIFIABILITY_METRICS, event_identifiability
     from urban_resilience.grid.targets import TARGETS_DIR
@@ -167,12 +325,20 @@ def e1_summary(event_ids: Sequence[str], panels: Sequence[str] = ("expanded", "2
     return out
 
 
-def hypothesis_a(event_ids: Sequence[str], out_dir: Path, rehearsal: bool, n_boot: int) -> Dict[str, Any]:
-    """H-A in test mode (train on calibration, evaluate on test events) and the placebo-benchmarked primary test."""
+def hypothesis_a(
+    event_ids: Sequence[str], out_dir: Path, rehearsal: bool, n_boot: int, panel: str = "1000m"
+) -> Dict[str, Any]:
+    """H-A in test mode (train on calibration, evaluate on test events) and the placebo-benchmarked primary test.
+
+    The primary test is reported under both citywide gates (addendum 11.5): the current one (``shock_loss``, D5) and
+    the one pre-registered in section 3 (``cumulative_loss``). Without any event passing a gate, its decision is
+    inconclusive (section 6).
+    """
     from urban_resilience.grid.evaluation import (
         EvaluationConfig,
         _feature_context,
         calibration_config,
+        citywide_shock_gate,
         combined_placebo_test,
         evaluate,
         placebo_benchmark,
@@ -180,25 +346,164 @@ def hypothesis_a(event_ids: Sequence[str], out_dir: Path, rehearsal: bool, n_boo
 
     out_dir = Path(out_dir)
     if rehearsal:
-        config = calibration_config(n_boot=n_boot)
+        config = calibration_config(panel=panel, n_boot=n_boot, event_ids=event_ids)
     else:
         groups = {e: e for e in [*CALIBRATION_EVENTS, *event_ids]}
-        config = EvaluationConfig("test", "expanded", CALIBRATION_EVENTS, list(event_ids), groups, n_boot)
+        config = EvaluationConfig("test", panel, CALIBRATION_EVENTS, list(event_ids), groups, n_boot)
+    candidates = list(config.eval_events)
     result = evaluate(config, out_dir)
-    ctx = _feature_context("expanded")
-    events = result["eval_events"][:1] if rehearsal else result["eval_events"]
-    benchmarks = [placebo_benchmark(e, "expanded", "cumulative_loss", "lightgbm", ctx) for e in events]
-    combined = combined_placebo_test(benchmarks)
+    ctx = _feature_context(panel)
+    gates = {
+        "current": {e: citywide_shock_gate(e, panel) for e in candidates},
+        "preregistered": {e: citywide_shock_gate(e, panel, metric="cumulative_loss") for e in candidates},
+    }
+    benchmarks: Dict[str, Dict[str, Any]] = {}
+    primary: Dict[str, Any] = {}
+    for gate, flags in gates.items():
+        passing = [e for e in candidates if flags[e].get("passed")]
+        if rehearsal:
+            passing = passing[:1]
+        if not passing:
+            primary[gate] = {"decision": "inconclusive", "reason": "no event passes this gate (section 6)", "events": 0}
+            continue
+        for e in passing:
+            if e not in benchmarks:
+                benchmarks[e] = placebo_benchmark(e, panel, "cumulative_loss", "lightgbm", ctx)
+        primary[gate] = {**combined_placebo_test([benchmarks[e] for e in passing]), "event_ids": passing}
     (out_dir / "placebo_benchmark.json").write_text(
-        json.dumps({"benchmarks": benchmarks, "combined": combined}, indent=2, default=float), encoding="utf-8"
+        json.dumps(
+            {
+                "benchmarks": list(benchmarks.values()),
+                "combined": primary["current"],
+                "by_gate": primary,
+                "gates": gates,
+            },
+            indent=2,
+            default=float,
+        ),
+        encoding="utf-8",
     )
     return {
-        "primary": combined,
+        "primary": primary["current"],
+        "primary_by_gate": primary,
+        "gates": gates,
         "tests": {
             k: {kk: v[kk] for kk in ("mean_delta_rho", "ci95", "p_holm", "decision")}
             for k, v in result["tests"].items()
         },
     }
+
+
+def hard_case_test(
+    event_ids: Sequence[str],
+    out_dir: Path,
+    make_client: Callable[[], Any],
+    rehearsal: bool,
+    budget: int = HARD_CASE_BUDGET,
+    n_boot: int = 1000,
+    workers: int = 8,
+    panel: str = "1000m",
+) -> Dict[str, Any]:
+    """H-B on hard cases (addendum 4; restored before the LLM run by addendum 13).
+
+    Per event, triage flags up to ``budget`` units (``agentic.build_cases``: out-of-fold LightGBM A+M prediction of
+    ``excess_cumulative_loss``); the cases are stored once in ``cases.json`` so that a resumed run decides on the same
+    inputs. Controllers: fixed order, random order (seed 0, per event), the learned router trained on the hard cases
+    of the calibration events (rehearsal: on the other event group) and the LLM agent (resumable, traced). The primary
+    statistic is ``agentic.compare_controllers``; per-event scores are descriptive.
+    """
+    from urban_resilience.grid.agentic import (
+        Decision,
+        FixedPolicy,
+        LearnedRouter,
+        LLMAgentPolicy,
+        RandomPolicy,
+        build_cases,
+        case_from_dict,
+        case_to_dict,
+        compare_controllers,
+        run_hard_case_batch,
+        score_policy,
+    )
+    from urban_resilience.grid.evaluation import calibration_config, load_event_data
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def cases_of(events: Sequence[str], path: Path, n: int) -> Dict[str, Dict[str, Any]]:
+        stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        for e in events:
+            if e not in stored:
+                data = load_event_data(e, panel)
+                cases, _ = build_cases(data, HARD_CASE_TARGET, n)
+                observed = data.frame[HARD_CASE_TARGET].astype(float)
+                stored[e] = {
+                    "cases": [case_to_dict(c) for c in cases],
+                    "observed": {c.unit_id: float(observed[c.unit_id]) for c in cases},
+                }
+                path.write_text(json.dumps(stored, indent=1, default=float), encoding="utf-8")
+        return {e: stored[e] for e in events}
+
+    test = cases_of(event_ids, out_dir / "cases.json", budget)
+    cases = {e: [case_from_dict(c) for c in item["cases"]] for e, item in test.items()}
+    observed = {e: item["observed"] for e, item in test.items()}
+    if rehearsal:
+        groups = calibration_config(panel, event_ids=event_ids).event_groups
+        training = {e: (cases[e], observed[e]) for e in event_ids}
+    else:
+        groups = None
+        calib = cases_of(CALIBRATION_EVENTS, out_dir / "training_cases.json", HARD_CASE_BUDGET)
+        training = {e: ([case_from_dict(c) for c in v["cases"]], v["observed"]) for e, v in calib.items()}
+
+    def router_for(event_id: str) -> LearnedRouter:
+        use = [e for e in training if groups is None or groups[e] != groups[event_id]]
+        return LearnedRouter().fit(
+            [c for e in use for c in training[e][0]], [training[e][1][c.unit_id] for e in use for c in training[e][0]]
+        )
+
+    rows: List[Dict[str, Any]] = []
+    for e in event_ids:
+        for policy in (FixedPolicy(), RandomPolicy(seed=0), router_for(e)):
+            for c in cases[e]:
+                d = policy.decide(c)
+                rows.append(
+                    {"event_id": e, "unit_id": c.unit_id, "policy": policy.name, "action": d.action, "value": d.value}
+                )
+    llm = run_hard_case_batch(
+        cases, lambda: LLMAgentPolicy(make_client()), out_dir / "llm_agent.jsonl", workers=workers
+    )
+    errors = int(llm["error"].notna().sum()) if len(llm) else 0
+    for rec in llm.to_dict("records"):
+        if pd.isna(rec["error"]):
+            rows.append({k: rec[k] for k in ("event_id", "unit_id", "policy", "action", "value")})
+    frame = pd.DataFrame(rows)
+    base = {(e, c.unit_id): c.base_pred for e in event_ids for c in cases[e]}
+    frame["base_pred"] = [base[(e, u)] for e, u in zip(frame["event_id"], frame["unit_id"])]
+    frame["observed"] = [observed[e][u] for e, u in zip(frame["event_id"], frame["unit_id"])]
+    frame.to_csv(out_dir / "decisions.csv", index=False)
+    per_event: Dict[str, Any] = {}
+    for e in event_ids:
+        flags: Dict[str, int] = {}
+        for c in cases[e]:
+            for f in c.flags:
+                flags[f] = flags.get(f, 0) + 1
+        per_event[e] = {"cases": len(cases[e]), "flags": flags}
+        for name, group in frame[frame["event_id"] == e].groupby("policy"):
+            order = {c.unit_id: c for c in cases[e]}
+            sub = [order[u] for u in group["unit_id"]]
+            decisions = [Decision(a, float(v), []) for a, v in zip(group["action"], group["value"])]
+            per_event[e][name] = score_policy(sub, decisions, observed[e])
+    rejections = llm["rejection"].value_counts().to_dict() if len(llm) and "rejection" in llm else {}
+    report = {
+        "target": HARD_CASE_TARGET,
+        "budget": budget,
+        "primary": compare_controllers(frame, n_boot=n_boot),
+        "llm_errors_unresolved": errors,
+        "llm_rejections_by_type": {str(k): int(v) for k, v in rejections.items()},
+        "per_event": per_event,
+    }
+    (out_dir / "report.json").write_text(json.dumps(report, indent=2, default=float), encoding="utf-8")
+    return report
 
 
 def real_event_diagnoses(
@@ -209,7 +514,7 @@ def real_event_diagnoses(
     text=None,
     memory_areas: int = MEMORY_AREAS,
     seed: int = 0,
-    panel: str = "2000m",
+    panel: str = "1000m",
     workers: int = 8,
 ) -> Dict[str, Any]:
     """Fixed rules and classifier on every area; the LLM agent with and without memory on a fixed area sample."""
@@ -265,28 +570,138 @@ def real_event_diagnoses(
     return summary
 
 
+def _panel_cells(panel: str) -> Optional[pd.DataFrame]:
+    """The panel's cell table, or None when the panel is not available."""
+    from urban_resilience.grid.build import load_panel
+
+    try:
+        return load_panel(int(panel[:-1])).cells
+    except Exception:
+        return None
+
+
+def areas_with_records(spec, text, panel: str = "1000m", panel_cells: Optional[pd.DataFrame] = None) -> set:
+    """Ids of the areas with at least one impact record in the event's analysis window (nearest area within
+    ``text_evidence.MAX_KM``). Coordinates come from the panel, else from the event's target table."""
+    from urban_resilience.grid.targets import TARGETS_DIR
+
+    cells = panel_cells
+    tpath = TARGETS_DIR / spec.event_id / panel / "units.csv"
+    if tpath.is_file():
+        units = pd.read_csv(tpath, index_col="unit_id", dtype={"unit_id": str})
+        if cells is None or len(units.index.intersection(cells.index)) == 0:
+            cells = units[["longitude", "latitude"]]
+    if cells is None:
+        return set()
+    matched = text.impacts_by_area(spec.onset, spec.shock_end + pd.Timedelta(hours=spec.horizon_hours), cells)
+    return set(matched["area_id"].astype(str))
+
+
+def impacts_in_window(spec, text) -> bool:
+    """Whether the impact ledger has any record reported in the event's analysis window (no spatial matching)."""
+    if text is None or text.impacts.empty:
+        return False
+    tz = text.impacts["report_time"].dt.tz
+
+    def _to_tz(value) -> pd.Timestamp:
+        ts = pd.Timestamp(value)
+        return ts.tz_localize(tz) if ts.tzinfo is None else ts.tz_convert(tz)
+
+    onset = _to_tz(spec.onset)
+    end = _to_tz(spec.shock_end) + pd.Timedelta(hours=spec.horizon_hours)
+    times = text.impacts["report_time"]
+    return bool(((times >= onset) & (times <= end)).any())
+
+
+def external_llm_arm(
+    event_ids: Sequence[str],
+    out_dir: Path,
+    make_client: Callable[[], Any],
+    learned,
+    text,
+    panel: str = "1000m",
+    per_group: int = EXTERNAL_PER_GROUP,
+    seed: int = 0,
+    workers: int = 8,
+) -> Dict[str, Any]:
+    """Exploratory arm (addendum 12): the main LLM agent without impact records (warnings only, no memory), on areas
+    sampled by impact-record status, so the external check includes an LLM that has not seen the records.
+
+    Per event with records in its window: up to ``per_group`` identifiable areas with a record and as many without
+    (seed 0). Sampling by record status, not by outcome, keeps each group's share of beyond-city diagnoses unbiased.
+    """
+    from urban_resilience.grid.mechanism_agent import (
+        LEARNED_NOTE,
+        LLMMechanismPolicy,
+        build_area_cases,
+        run_policy_batch,
+    )
+    from urban_resilience.grid.targets import load_grid_events
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if text is None or text.impacts.empty:
+        return {"status": "impact ledger not connected"}
+    specs = {e.event_id: e for e in load_grid_events(eligible_only=False)}
+    panel_cells = _panel_cells(panel)
+    design: Dict[str, Dict[str, int]] = {}
+    sample: Dict[str, List[str]] = {}
+    for event_id in event_ids:
+        with_record = areas_with_records(specs[event_id], text, panel, panel_cells)
+        if not with_record:
+            design[event_id] = {"with_record": 0, "without_record": 0}
+            continue
+        ids = sorted(c.area_id for c in build_area_cases(event_id, panel) if c.evidence.get("identifiable"))
+        rng = np.random.default_rng([seed, zlib.crc32(event_id.encode())])
+        pools = {
+            "with_record": [a for a in ids if a in with_record],
+            "without_record": [a for a in ids if a not in with_record],
+        }
+        chosen: List[str] = []
+        for group, pool in pools.items():
+            take = min(per_group, len(pool))
+            chosen += sorted(rng.choice(pool, size=take, replace=False).tolist()) if take else []
+            design.setdefault(event_id, {})[group] = take
+        if chosen:
+            sample[event_id] = sorted(chosen)
+    (out_dir / f"{EXTERNAL_ARM}_sample.json").write_text(
+        json.dumps({"design": design, "areas": sample}, indent=2), encoding="utf-8"
+    )
+    if sample:
+        tools = {"learned_estimate": learned.as_tool()}
+        run_policy_batch(
+            list(sample),
+            lambda: LLMMechanismPolicy(
+                make_client(), extra_tools=tools, tool_notes=LEARNED_NOTE, drop_tools=("memory",)
+            ),
+            out_dir / f"{EXTERNAL_ARM}.jsonl",
+            panel,
+            workers,
+            areas=sample,
+            case_source=lambda e, memory: build_area_cases(e, panel, memory, text=text, include_impacts=False),
+        )
+    return {"design": design, "areas": sum(len(v) for v in sample.values()), "sample": sample}
+
+
 def external_check(
     event_ids: Sequence[str],
     diagnoses: Dict[str, pd.DataFrame],
     text,
-    panel: str = "2000m",
+    panel: str = "1000m",
     saw_impacts: Sequence[str] = (),
 ) -> Dict[str, Any]:
     """Areas with vs without impact records: share diagnosed as a loss beyond the city, per policy (addendum 10)."""
     from scipy.stats import fisher_exact
 
-    from urban_resilience.grid.build import load_panel
     from urban_resilience.grid.targets import load_grid_events
 
     if text is None or text.impacts.empty:
         return {"status": "impact ledger not connected"}
-    cells = load_panel(int(panel[:-1])).cells
+    panel_cells = _panel_cells(panel)
     specs = {e.event_id: e for e in load_grid_events(eligible_only=False)}
     out: Dict[str, Any] = {"saw_impact_records": list(saw_impacts), "events": {}}
     for event_id in event_ids:
-        spec = specs[event_id]
-        matched = text.impacts_by_area(spec.onset, spec.shock_end + pd.Timedelta(hours=spec.horizon_hours), cells)
-        with_record = set(matched["area_id"].astype(str))
+        with_record = areas_with_records(specs[event_id], text, panel, panel_cells)
         per_policy = {}
         for name, frame in diagnoses.items():
             d = (
@@ -330,22 +745,41 @@ def run_test(
     n_boot: Optional[int] = None,
     out_root: Optional[Path] = None,
     model_label: str = "",
+    exploratory: bool = True,
+    bundle=None,
 ) -> Dict[str, Any]:
-    """Runs (or rehearses) the pre-registered test; returns the manifest, or only the estimate without ``confirm``."""
+    """Runs (or rehearses) the pre-registered test; returns the manifest, or only the estimate without ``confirm``.
+
+    ``exploratory`` adds the arms registered in addendum 12 (single-shot LLM baseline in E3; the LLM agent without
+    impact records for the external check). They are reported apart and do not enter any pre-registered decision.
+    """
     from datetime import datetime
 
+    from urban_resilience.data import default_beijing_bundle
     from urban_resilience.grid.injection import E4_VARIANTS, run_llm_semi_synthetic, train_learned_policy
-    from urban_resilience.grid.text_evidence import TextEvidence
 
-    events = list(CALIBRATION_EVENTS) if rehearsal else test_event_ids()
+    data_bundle = bundle or default_beijing_bundle()
+    events = list(CALIBRATION_EVENTS) if rehearsal else test_event_ids(bundle=data_bundle)
     if not events:
         raise RuntimeError("No eligible test event in the registry: integrate the test-period data first.")
     per_stratum = per_stratum or (1 if rehearsal else PER_STRATUM)
     memory_areas = memory_areas or (5 if rehearsal else MEMORY_AREAS)
     n_boot = n_boot or (50 if rehearsal else 1000)
-    text = TextEvidence.load()
+    external_per_group = 2 if rehearsal else EXTERNAL_PER_GROUP
+    hard_budget = 5 if rehearsal else HARD_CASE_BUDGET
+    text = data_bundle.text_evidence.load_text_evidence()
     n_variants = sum(1 for v in E4_VARIANTS.values() if not v.get("needs_text") or text.connected)
-    estimate = estimate_llm_cases(len(events), per_stratum, n_variants, memory_areas)
+    specs = {e.event_id: e for e in data_bundle.events.load_events(eligible_only=False)}
+    external_events = [e for e in events if impacts_in_window(specs[e], text)] if exploratory else []
+    estimate = estimate_llm_cases(
+        len(events),
+        per_stratum,
+        n_variants,
+        memory_areas,
+        single_shot=exploratory,
+        external_cases=2 * external_per_group * len(external_events),
+        hard_cases=hard_budget * len(events),
+    )
     if not rehearsal and not confirm:
         return {"status": "not_started", "events": events, "estimate": estimate}
     git = git_state()
@@ -376,11 +810,17 @@ def run_test(
             "model": model_label,
             "per_stratum": per_stratum,
             "memory_areas": memory_areas,
+            "hard_case_budget": hard_budget,
             "n_boot": n_boot,
             "estimate": estimate,
             "text_sources": text.sources,
             "text_connected": text.connected,
             "calibration_inputs": calibration_inputs,
+            # addendum 12 (recording only): every input's hash, the software environment and the LLM settings
+            "inputs_sha256": input_hashes(events),
+            "environment": environment(),
+            "llm_settings": llm_settings(model_label),
+            "exploratory_arms": (["single_shot", EXTERNAL_ARM] if exploratory else []),
         }
     )
     manifest_path.write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
@@ -395,13 +835,21 @@ def run_test(
         CALIBRATION_SYNTHETIC,
         per_stratum=per_stratum,
         workers=workers,
+        scale_m=1000,
         leave_host_out=rehearsal,
         n_boot=n_boot,
         variants=E4_VARIANTS,
         text=text,
+        single_shot=exploratory,
     )
     results["e3_primary"] = e3["primary_llm_vs_learned"]
     results["e4"] = e3["ablations_vs_main"]
+    hard = hard_case_test(
+        events, out / "hard_cases", make_client, rehearsal, budget=hard_budget, n_boot=n_boot, workers=workers
+    )
+    results["h_b_hard_cases"] = {k: hard[k] for k in ("primary", "llm_errors_unresolved", "llm_rejections_by_type")}
+    if exploratory:
+        results["exploratory"] = {"e3": e3.get("exploratory")}
     learned = train_learned_policy(CALIBRATION_SYNTHETIC)
     real = real_event_diagnoses(events, out / "real", make_client, learned, text, memory_areas, workers=workers)
     (out / "real" / "summary.json").write_text(json.dumps(real, indent=2, default=float), encoding="utf-8")
@@ -411,11 +859,26 @@ def run_test(
         n: pd.DataFrame(list(load_batch_records(out / "real" / f"{n}.jsonl").values()))
         for n in ("fixed_order", "learned_classifier", "llm_with_memory", "llm_without_memory")
     }
+    if exploratory and external_events:
+        arm = external_llm_arm(
+            external_events, out / "real", make_client, learned, text, per_group=external_per_group, workers=workers
+        )
+        results.setdefault("exploratory", {})["external_arm"] = {k: v for k, v in arm.items() if k != "sample"}
+        picked = {(e, a) for e, areas in arm.get("sample", {}).items() for a in areas}
+        if picked:
+            diagnoses[EXTERNAL_ARM] = pd.DataFrame(
+                list(load_batch_records(out / "real" / f"{EXTERNAL_ARM}.jsonl").values())
+            )
+            for name in ("fixed_order", "learned_classifier"):  # the same areas, for a like-for-like comparison
+                frame = diagnoses[name]
+                keep = [(e, a) in picked for e, a in zip(frame["event_id"], frame["area_id"].astype(str))]
+                diagnoses[f"{name}@{EXTERNAL_ARM}_sample"] = frame[keep]
     saw = ["llm_with_memory", "llm_without_memory"] if not text.impacts.empty else []
     (out / "external_check.json").write_text(
         json.dumps(external_check(events, diagnoses, text, saw_impacts=saw), indent=2, default=float), encoding="utf-8"
     )
     (out / "results.json").write_text(json.dumps(results, indent=2, default=float), encoding="utf-8")
+    manifest["served_models"] = served_models(out)
     manifest["outputs_sha256"] = {
         str(p.relative_to(out)).replace("\\", "/"): sha256_file(p)
         for p in sorted(out.rglob("*"))

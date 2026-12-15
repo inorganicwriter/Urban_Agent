@@ -166,3 +166,67 @@ def test_estimate_counts_cases():
     est = estimate_llm_cases(n_events=3, per_stratum=40, n_variants=2, memory_areas=150)
     assert est["e3_e4_cases"] == 3 * 6 * 40 * 3 and est["real_event_cases"] == 900
     assert est["approx_tokens"] == est["total_cases"] * 7400
+
+
+def test_calibration_config_excludes_test_events(monkeypatch):
+    from urban_resilience.grid.evaluation import calibration_config
+    from urban_resilience.grid.response import EventSpec
+    from urban_resilience.grid.test_run import CALIBRATION_EVENTS
+
+    fake_events = [
+        EventSpec(CALIBRATION_EVENTS[0], pd.Timestamp("2023-09-08 17:00+08:00"), pd.Timestamp("2023-09-09 22:00+08:00")),
+        EventSpec("BJGRID_20260516_RAIN", pd.Timestamp("2026-05-16 08:00+08:00"), pd.Timestamp("2026-05-17 18:00+08:00")),
+    ]
+    monkeypatch.setattr("urban_resilience.grid.targets.load_grid_events", lambda *a, **kw: fake_events)
+    cfg = calibration_config(panel="1000m")
+    assert cfg.eval_events == [CALIBRATION_EVENTS[0]]
+    assert cfg.train_events == [CALIBRATION_EVENTS[0]]
+
+
+def test_impacts_in_window_accepts_naive_spec(tmp_path):
+    from urban_resilience.grid.response import EventSpec
+    from urban_resilience.grid.test_run import impacts_in_window
+
+    impacts = tmp_path / "impacts.csv"
+    impacts.write_text(
+        "report_time,lon,lat,crs,impact_type,location_name\n"
+        "2026-05-16 12:00:00,116.4,39.9,GCJ-02,waterlogging,Bridge A\n",
+        encoding="utf-8",
+    )
+    text = TextEvidence.load(warnings_path=tmp_path / "missing.csv", impacts_path=impacts)
+    naive_spec = EventSpec("E", pd.Timestamp("2026-05-16 08:00:00"), pd.Timestamp("2026-05-16 20:00:00"))
+    assert impacts_in_window(naive_spec, text) is True
+
+
+def test_summarise_batch_counts_duplicate_tool_calls():
+    from urban_resilience.grid.mechanism_agent import summarise_batch
+
+    df = pd.DataFrame(
+        [
+            {
+                "event_id": "E1",
+                "area_id": "A1",
+                "mechanism": "local_exposure_loss",
+                "tools": ["data_quality", "loss_profile", "loss_profile"],
+                "n_tools": 3,
+                "rejected": False,
+                "tokens": {"total_tokens": 100},
+                "seconds": 0.5,
+                "error": None,
+            },
+            {
+                "event_id": "E1",
+                "area_id": "A2",
+                "mechanism": "citywide_avoidance",
+                "tools": ["data_quality", "loss_profile"],
+                "n_tools": 2,
+                "rejected": False,
+                "tokens": {"total_tokens": 80},
+                "seconds": 0.4,
+                "error": None,
+            },
+        ]
+    )
+    summary = summarise_batch(df)
+    assert summary["duplicate_tool_calls"] == 1
+    assert summary["cases_with_duplicate_tools"] == 1

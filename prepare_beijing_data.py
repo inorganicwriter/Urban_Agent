@@ -1,4 +1,9 @@
-"""Downloads and builds Beijing research data without touching internal mobility files."""
+"""Command line of the grid pipeline: public-data downloads, panel/target/feature builds, evaluation, the one-shot
+test run and the post-run analyses. Internal Gaode mobility files are read in place and never copied or uploaded.
+
+Typical order: download -> build-grid-precip -> build-grid-panel -> build-grid-targets -> build-grid-features ->
+evaluate-grid -> run-test (once) -> measure -> survival-table.
+"""
 
 from __future__ import annotations
 
@@ -6,13 +11,12 @@ import argparse
 import json
 from pathlib import Path
 import time
-from typing import Any, Dict, Iterable
+from typing import Any
 import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 RAW = ROOT / "data" / "beijing_sources" / "raw"
-CONTEXT = ROOT / "data" / "beijing_context"
 STATUS = ROOT / "data" / "beijing_sources" / "download_status.json"
 USER_AGENT = "UrbanResilienceResearch/1.0"
 
@@ -48,74 +52,6 @@ def download(url: str, target: Path, timeout: int = 240, minimum_size: int = 1) 
     print(f"Downloaded {target} ({target.stat().st_size} bytes)")
 
 
-def overpass(query: str, target: Path, timeout: int = 240) -> None:
-    if target.exists() and target.stat().st_size > 0:
-        print(f"Using existing {target}")
-        return
-    endpoints = [
-        "https://overpass-api.de/api/interpreter",
-        "https://overpass.private.coffee/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
-    ]
-    errors = []
-    for endpoint in endpoints:
-        try:
-            request = urllib.request.Request(
-                endpoint,
-                data=urllib.parse.urlencode({"data": query}).encode(),
-                headers={"User-Agent": USER_AGENT},
-                method="POST",
-            )
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                payload = response.read()
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(payload)
-            print(f"Downloaded {target} ({len(payload)} bytes)")
-            return
-        except Exception as exc:
-            errors.append(f"{endpoint}: {exc}")
-    raise RuntimeError("; ".join(errors))
-
-
-def coordinates(geometry: Dict[str, Any]) -> Iterable[tuple[float, float]]:
-    def walk(value: Any):
-        if isinstance(value, list) and len(value) == 2 and all(isinstance(item, (int, float)) for item in value):
-            yield value[0], value[1]
-        elif isinstance(value, list):
-            for item in value:
-                yield from walk(item)
-
-    yield from walk(geometry["coordinates"])
-
-
-def bbox(feature: Dict[str, Any]) -> tuple[float, float, float, float]:
-    points = list(coordinates(feature["geometry"]))
-    lons = [point[0] for point in points]
-    lats = [point[1] for point in points]
-    return min(lats), min(lons), max(lats), max(lons)
-
-
-def download_osm_layer(layer: str) -> None:
-    source = RAW / "beijing_districts_datav.geojson"
-    if not source.exists():
-        download("https://geo.datav.aliyun.com/areas_v3/bound/110000_full.json", source)
-    features = read_json(source)["features"]
-    for feature in features:
-        adcode = feature["properties"]["adcode"]
-        south, west, north, east = bbox(feature)
-        bounds = f"{south - 0.01},{west - 0.01},{north + 0.01},{east + 0.01}"
-        if layer == "poi":
-            body = f'nwr["amenity"]({bounds});nwr["shop"]({bounds});nwr["office"]({bounds});nwr["public_transport"]({bounds});'
-        elif layer == "roads":
-            body = f'nwr["highway"]({bounds});nwr["railway"]({bounds});nwr["public_transport"]({bounds});'
-        else:
-            raise ValueError(layer)
-        output = "geom" if layer == "roads" else "center"
-        query = f"[out:json][timeout:240];({body});out {output};"
-        overpass(query, RAW / f"osm_{layer}_{adcode}_current.json")
-        time.sleep(1)
-
-
 def download_worldpop() -> None:
     base = "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A"
     for year in (2023, 2024):
@@ -134,28 +70,6 @@ def download_dem() -> None:
             download(url, RAW / "dem" / name, timeout=240)
 
 
-def download_weather() -> None:
-    features = read_json(RAW / "beijing_districts_datav.geojson")["features"]
-    for feature in features:
-        adcode = feature["properties"]["adcode"]
-        points = list(coordinates(feature["geometry"]))
-        lon = sum(point[0] for point in points) / len(points)
-        lat = sum(point[1] for point in points) / len(points)
-        params = urllib.parse.urlencode(
-            {
-                "latitude": f"{lat:.6f}",
-                "longitude": f"{lon:.6f}",
-                "start_date": "2024-01-01",
-                "end_date": "2024-07-07",
-                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
-                "timezone": "Asia/Shanghai",
-            }
-        )
-        download(
-            f"https://archive-api.open-meteo.com/v1/archive?{params}", RAW / f"weather_daily_{adcode}.json", timeout=120
-        )
-
-
 def download_osm_pbf() -> None:
     from urban_resilience.data.osm_pbf import convert_geofabrik_beijing_pbf
 
@@ -168,26 +82,11 @@ def download_osm_pbf() -> None:
     convert_geofabrik_beijing_pbf()
 
 
-def download_noaa() -> None:
-    from urban_resilience.data.noaa_hourly import build_noaa_hourly
-
-    download(
-        "https://noaa-global-hourly-pds.s3.amazonaws.com/2024/54511099999.csv",
-        RAW / "noaa" / "54511099999_2024.csv",
-        timeout=180,
-        minimum_size=1_000_000,
-    )
-    build_noaa_hourly()
-
-
 def run_download() -> None:
     stages = {
         "worldpop": download_worldpop,
         "osm_pbf": download_osm_pbf,
-        "outer_osm": lambda: __import__("prepare_beijing_outer_osm").main(),
         "dem": download_dem,
-        "weather": download_weather,
-        "noaa": download_noaa,
     }
     for name, function in stages.items():
         try:
@@ -200,13 +99,10 @@ def run_download() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--event-id", action="append", help="With build-events: build only this event (repeatable).")
     parser.add_argument(
         "command",
         choices=[
             "download",
-            "build-context",
-            "build-terrain",
             "build-grid-panel",
             "build-grid-expanded",
             "build-grid-precip",
@@ -215,26 +111,29 @@ def main() -> None:
             "evaluate-grid",
             "evaluate-mechanisms",
             "run-test",
-            "build-events",
-            "build-controls",
-            "validate",
-            "all",
+            "measure",
+            "survival-table",
         ],
     )
     parser.add_argument(
         "--per-stratum", type=int, default=None, help="evaluate-mechanisms: cases per host event x truth"
     )
-    parser.add_argument("--rehearsal", action="store_true", help="run-test: rehearse on the calibration events")
+    parser.add_argument(
+        "--rehearsal",
+        action="store_true",
+        help="run-test / measure: use the calibration events instead of the test ones",
+    )
     parser.add_argument("--offline", action="store_true", help="run-test --rehearsal: scripted stand-in, no LLM calls")
     parser.add_argument("--yes", action="store_true", help="run-test: start the one-shot test run after the estimate")
     parser.add_argument("--areas", type=int, default=None, help="run-test: areas for the memory comparison")
+    parser.add_argument(
+        "--no-exploratory", action="store_true", help="run-test: skip the exploratory arms of addendum 12"
+    )
+    parser.add_argument("--run-dir", default=None, help="survival-table: test-run or rehearsal output directory")
+    parser.add_argument("--measurement", default=None, help="survival-table: measurement output directory")
     args = parser.parse_args()
-    if args.command in ("download", "all"):
+    if args.command == "download":
         run_download()
-    if args.command in ("build-context", "all"):
-        from urban_resilience.data.beijing_context_builder import build_beijing_context
-
-        build_beijing_context()
     if args.command == "build-grid-expanded":
         from urban_resilience.grid.expanded import build_beijing_expanded_panel
 
@@ -250,19 +149,17 @@ def main() -> None:
     if args.command == "evaluate-grid":
         from urban_resilience.grid.evaluation import GRID, calibration_config, evaluate
 
-        result = evaluate(calibration_config(), GRID / "evaluation" / "calibration")
+        result = evaluate(calibration_config(panel="1000m"), GRID / "evaluation" / "calibration")
         from urban_resilience.grid.evaluation import _feature_context, combined_placebo_test, placebo_benchmark
         import json as _json
 
-        ctx = _feature_context("expanded")
-        benchmarks = [
-            placebo_benchmark(e, "expanded", "cumulative_loss", "lightgbm", ctx) for e in result["eval_events"]
-        ]
+        ctx = _feature_context("1000m")
+        benchmarks = [placebo_benchmark(e, "1000m", "cumulative_loss", "lightgbm", ctx) for e in result["eval_events"]]
         placebo_result = {"benchmarks": benchmarks, "combined": combined_placebo_test(benchmarks)}
         (GRID / "evaluation" / "calibration" / "placebo_benchmark.json").write_text(
             _json.dumps(placebo_result, indent=2, default=float), encoding="utf-8"
         )
-        print(f"Placebo-benchmarked H-A1 (lightgbm, excess_cumulative_loss): {placebo_result['combined']}")
+        print(f"Placebo-benchmarked H-A1 (lightgbm, excess_cumulative_loss, 1000m): {placebo_result['combined']}")
         for label, test in result["tests"].items():
             print(
                 f"{label}: delta_rho={test['mean_delta_rho']:+.3f} CI=[{test['ci95'][0]:+.3f}, {test['ci95'][1]:+.3f}] "
@@ -273,14 +170,17 @@ def main() -> None:
         from urban_resilience.config import ProjectPaths
         from urban_resilience.grid.injection import run_llm_semi_synthetic
         from urban_resilience.grid.targets import load_grid_events
+        from urban_resilience.grid.test_run import CALIBRATION_EVENTS
         from urban_resilience.llm.client import EnvironmentConfiguredLLMClient
 
         root = ProjectPaths.OUTPUTS_DIR / "grid" / "evaluation" / "calibration"
+        calib_ids = [e.event_id for e in load_grid_events() if e.event_id in CALIBRATION_EVENTS]
         report = run_llm_semi_synthetic(
-            [e.event_id for e in load_grid_events()],
+            calib_ids,
             lambda: EnvironmentConfiguredLLMClient(default_model="deepseek-chat"),
             root / "synthetic_llm",
             root / "synthetic",
+            scale_m=1000,
             per_stratum=args.per_stratum or 20,
         )
         for name, s in report["policies"].items():
@@ -309,6 +209,7 @@ def main() -> None:
             per_stratum=args.per_stratum,
             memory_areas=args.areas,
             model_label=label,
+            exploratory=not args.no_exploratory,
         )
         if result.get("status") == "not_started":
             print("Test events:", ", ".join(result["events"]))
@@ -322,6 +223,21 @@ def main() -> None:
                     ensure_ascii=False,
                 )
             )
+    if args.command == "measure":
+        # exploratory (addendum 13): recovery, response curve and scale against placebos; no LLM
+        from urban_resilience.grid.measurement import MEASUREMENT_DIR, run_measurement, survival_by_level
+        from urban_resilience.grid.test_run import CALIBRATION_EVENTS, test_event_ids
+
+        events = list(CALIBRATION_EVENTS) if args.rehearsal else test_event_ids()
+        out = MEASUREMENT_DIR / ("calibration" if args.rehearsal else "test")
+        report = run_measurement(events, out)
+        print(survival_by_level(report).to_string(index=False))
+        print(f"Wrote {out}")
+    if args.command == "survival-table":
+        from urban_resilience.grid.survival import build_survival_table, to_markdown
+
+        rows = build_survival_table(args.run_dir, args.measurement)
+        print(to_markdown(rows))
     if args.command == "build-grid-features":
         from urban_resilience.grid.features import run_phase3
 
@@ -344,33 +260,6 @@ def main() -> None:
             print(f"{name}: {summary['units']} units, {summary['valid_hours']}/{summary['hours']} valid hours")
         if "od_500m" in report:
             print(f"od_500m: {report['od_500m']['pairs']} pairs, {report['od_500m']['hours']} hours")
-    if args.command == "build-terrain":
-        from urban_resilience.data.beijing_context_builder import augment_terrain_attributes
-
-        terrain = augment_terrain_attributes()
-        for zone_id, values in terrain.items():
-            print(
-                f"{zone_id}: mean_slope={values['mean_slope_deg']:.2f} deg, steep_ratio={values['steep_terrain_ratio']:.3f}"
-            )
-    if args.command in ("build-events", "all"):
-        from urban_resilience.data.beijing_event_builder import build_beijing_events
-        from urban_resilience.data.beijing_warning_event_builder import build_warning_events
-
-        build_beijing_events(args.event_id)
-        if not args.event_id:
-            build_warning_events()
-    if args.command in ("build-controls", "all"):
-        from urban_resilience.data.beijing_control_builder import build_non_event_controls
-
-        build_non_event_controls()
-    if args.command in ("validate", "all"):
-        from urban_resilience.data.beijing_context_builder import validate_beijing_context
-        from urban_resilience.data.beijing_research_assets import build_research_asset_inventory
-
-        validate_beijing_context()
-        inventory = build_research_asset_inventory()
-        print(f"Research asset inventory: {RAW.parent / 'research_asset_inventory.json'}")
-        print(inventory["validation"])
 
 
 if __name__ == "__main__":

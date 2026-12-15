@@ -310,6 +310,8 @@ class EnvironmentConfiguredLLMClient:
             "total_tokens": 0,
         }
         self.total_latency_seconds: float = 0.0
+        # replies per served model version ("<model>|<system_fingerprint>"), as returned by the provider
+        self.served_models: Dict[str, int] = {}
 
     @property
     def api_key(self) -> str:
@@ -398,6 +400,10 @@ class EnvironmentConfiguredLLMClient:
         self.token_usage["prompt_tokens"] += usage.get("prompt_tokens", 0)
         self.token_usage["completion_tokens"] += usage.get("completion_tokens", 0)
         self.token_usage["total_tokens"] += usage.get("total_tokens", 0)
+        served = str(data.get("model") or target_model)
+        if data.get("system_fingerprint"):
+            served += f"|{data['system_fingerprint']}"
+        self.served_models[served] = self.served_models.get(served, 0) + 1
 
         choices = data.get("choices", [])
         if not choices:

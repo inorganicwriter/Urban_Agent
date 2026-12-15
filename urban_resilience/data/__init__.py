@@ -1,30 +1,52 @@
-"""Data loaders and event intelligence agents for urban context and mobility."""
+"""Data abstraction layer and public-data converters for the grid resilience pipeline.
 
-from urban_resilience.data.spatial_loader import UrbanSpatialDataLoader
-from urban_resilience.data.mobility_loader import MobilityNetworkLoader
-from urban_resilience.data.beijing_loader import BeijingMobilityLoader, BeijingSpatialDataLoader
-from urban_resilience.data.city_registry import DEFAULT_CITY, canonical_city_name, load_city_context
-from urban_resilience.data.event_intelligence import EventIntelligenceAgent
-from urban_resilience.data.external_loader import (
-    ExternalDataLoader,
-    ExternalEventMeta,
-    ObservedEventDataset,
-    MODEL_ZONES,
+Exports:
+* Abstract data-source protocols and ``CityDataBundle`` (:mod:`urban_resilience.data.interfaces`)
+* Default Beijing local-filesystem providers (:mod:`urban_resilience.data.local_beijing`)
+"""
+
+from urban_resilience.data.interfaces import (
+    CalendarProvider,
+    CityDataBundle,
+    EventRegistryProvider,
+    MobilityProvider,
+    PrecipitationProvider,
+    PrecipitationSeries,
+    StaticFeatureProvider,
+    TextEvidenceProvider,
+    validate_mobility_panel,
+    validate_precipitation,
+    validate_static_features,
 )
-from urban_resilience.data.observed_mobility import ObservedMobilityAdapter
+from urban_resilience.data.local_beijing import (
+    BEIJING_CALIBRATION_EVENTS,
+    LocalCalendarProvider,
+    LocalEventRegistryProvider,
+    LocalMobilityProvider,
+    LocalPrecipitationProvider,
+    LocalStaticFeatureProvider,
+    LocalTextEvidenceProvider,
+    default_beijing_bundle,
+)
 
 __all__ = [
-    "UrbanSpatialDataLoader",
-    "MobilityNetworkLoader",
-    "EventIntelligenceAgent",
-    "ExternalDataLoader",
-    "ExternalEventMeta",
-    "ObservedEventDataset",
-    "ObservedMobilityAdapter",
-    "BeijingSpatialDataLoader",
-    "BeijingMobilityLoader",
-    "DEFAULT_CITY",
-    "canonical_city_name",
-    "load_city_context",
-    "MODEL_ZONES",
+    "BEIJING_CALIBRATION_EVENTS",
+    "CalendarProvider",
+    "CityDataBundle",
+    "EventRegistryProvider",
+    "LocalCalendarProvider",
+    "LocalEventRegistryProvider",
+    "LocalMobilityProvider",
+    "LocalPrecipitationProvider",
+    "LocalStaticFeatureProvider",
+    "LocalTextEvidenceProvider",
+    "MobilityProvider",
+    "PrecipitationProvider",
+    "PrecipitationSeries",
+    "StaticFeatureProvider",
+    "TextEvidenceProvider",
+    "default_beijing_bundle",
+    "validate_mobility_panel",
+    "validate_precipitation",
+    "validate_static_features",
 ]

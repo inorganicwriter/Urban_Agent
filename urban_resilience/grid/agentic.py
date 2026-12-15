@@ -11,15 +11,21 @@ Division of labour (see docs/agentic_layer_design.md):
 4. Controllers share tools, budget and decision bounds and differ only in orchestration: fixed order, random order,
    learned (non-LLM) router, LLM agent. Every number an LLM cites must match a recorded tool output, otherwise the
    decision is rejected and the base prediction kept (anti-fabrication).
+5. The pre-registered comparison (addendum 4): on the cases neither controller withheld, the LLM agent's MAE gain over
+   the base model minus that of the best non-LLM controller, with a paired bootstrap over cases
+   (``compare_controllers``). ``run_hard_case_batch`` runs the LLM agent resumably, with a trace per case.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import json
+from pathlib import Path
+import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import numpy as np
+import pandas as pd
 from scipy.spatial import cKDTree
 
 from urban_resilience.grid.evaluation import EventData, spearman, within_event_predictions
@@ -202,26 +208,15 @@ class ToolLedger:
 
     def verify(self, evidence: Sequence[Dict[str, Any]], tolerance: float = 1e-6) -> List[str]:
         """Problems with cited evidence (empty list = every cited number matches a recorded tool output)."""
-        problems = []
-        for item in evidence:
-            call = self.calls.get(item.get("call_id"))
-            if call is None:
-                problems.append(f"unknown call_id {item.get('call_id')!r}")
-                continue
-            if item.get("key") not in call["output"]:
-                problems.append(f"{item.get('call_id')} has no key {item.get('key')!r}")
-                continue
-            recorded = call["output"][item["key"]]
-            cited = item.get("value")
-            if isinstance(recorded, (int, float, np.floating)) and not isinstance(recorded, bool):
-                if not isinstance(cited, (int, float)) or not (
-                    (np.isnan(recorded) and np.isnan(cited))
-                    or abs(float(cited) - float(recorded)) <= tolerance * max(1.0, abs(recorded))
-                ):
-                    problems.append(f"{item['call_id']}.{item['key']}: cited {cited!r} != recorded {recorded!r}")
-            elif cited != recorded:
-                problems.append(f"{item['call_id']}.{item['key']}: cited {cited!r} != recorded {recorded!r}")
-        return problems
+        from urban_resilience.application import StrictEvidenceAuditor
+        from urban_resilience.domain import EvidenceCitation, ToolRecord
+
+        history = [ToolRecord(cid, c["tool"], c["output"]) for cid, c in self.calls.items()]
+        citations = [
+            EvidenceCitation(str(item.get("call_id", "")), str(item.get("key", "")), item.get("value"))
+            for item in evidence
+        ]
+        return StrictEvidenceAuditor(numeric_tol=tolerance).verify_citations(citations, history)
 
 
 # --------------------------------------------------------------------------------------------- decisions
@@ -232,6 +227,12 @@ class Decision:
     tools_called: List[str]
     rationale: str = ""
     rejected: bool = False
+    # trace of an LLM decision (recording only): cited evidence, failed checks, rejection type, tool calls, exchange
+    evidence: List[Dict[str, Any]] = field(default_factory=list)
+    problems: List[str] = field(default_factory=list)
+    rejection: Optional[str] = None  # no_valid_final | unknown_action | citation_mismatch | missing_evidence | ...
+    calls: List[Dict[str, Any]] = field(default_factory=list)
+    transcript: Optional[List[Dict[str, str]]] = None
 
 
 def bounded(case: UnitCase, value: float) -> float:
@@ -325,15 +326,18 @@ class LearnedRouter:
         self.model = None
         self.default = "keep"
 
-    def fit(self, cases: Sequence[UnitCase], observed: Dict[str, float]) -> "LearnedRouter":
+    def fit(self, cases: Sequence[UnitCase], observed: Sequence[float]) -> "LearnedRouter":
+        """``observed[i]`` is the outcome of ``cases[i]``. Aligned values, not a unit-keyed mapping: the same unit can
+        be a case in several events, and a merged mapping would give it the outcome of only one of them."""
         import lightgbm as lgb
+
+        if isinstance(observed, dict) or len(observed) != len(cases):
+            raise ValueError("observed must hold one value per case, in the order of cases")
 
         x, y = [], []
         names = list(CANDIDATE_CORRECTIONS)
-        for case in cases:
-            if case.unit_id not in observed:
-                continue
-            errors = [abs(fn(case) - observed[case.unit_id]) for fn in CANDIDATE_CORRECTIONS.values()]
+        for case, outcome in zip(cases, observed):
+            errors = [abs(fn(case) - outcome) for fn in CANDIDATE_CORRECTIONS.values()]
             x.append(_router_features(case))
             y.append(int(np.argmin(errors)))
         if len(set(y)) < 2:
@@ -342,7 +346,9 @@ class LearnedRouter:
         self.model = lgb.LGBMClassifier(
             n_estimators=100, num_leaves=15, min_child_samples=20, random_state=self.seed, verbose=-1
         )
-        self.model.fit(np.asarray(x, dtype=float), np.asarray(y))
+        cols = [f"f{i}" for i in range(len(x[0]))]
+        self.feature_names = cols
+        self.model.fit(pd.DataFrame(np.asarray(x, dtype=float), columns=cols), np.asarray(y))
         return self
 
     def decide(self, case: UnitCase) -> Decision:
@@ -350,13 +356,14 @@ class LearnedRouter:
         if self.model is None:
             choice = self.default
         else:
-            choice = names[int(self.model.predict(np.asarray([_router_features(case)], dtype=float))[0])]
+            row = pd.DataFrame([_router_features(case)], columns=self.feature_names, dtype=float)
+            choice = names[int(self.model.predict(row)[0])]
         value = CANDIDATE_CORRECTIONS[choice](case)
         return Decision("keep" if choice == "keep" else "adjust", value, [], f"router chose {choice}")
 
 
 SYSTEM_PROMPT = """You resolve hard cases in an urban resilience model. A learned model predicted how much activity a
-500 m grid cell will lose in a rain event (excess cumulative loss, higher = worse). This cell was flagged because
+1 km grid cell will lose in a rain event (excess cumulative loss, higher = worse). This cell was flagged because
 {flags}. Use the diagnostic tools to decide whether the base prediction should be kept, adjusted (within
 [base - sd, base + sd]) or withheld (abstain) because the evidence cannot support any prediction.
 
@@ -369,62 +376,105 @@ Every number you rely on must be cited from a tool output. At most {max_calls} t
 
 
 class LLMAgentPolicy:
-    """ReAct-style LLM controller with anti-fabrication checks on its final decision."""
+    """ReAct-style LLM controller with anti-fabrication checks on its final decision.
+
+    Orchestrated by the three-layer harness (``domain.ToolRegistry`` + ``application.AgentLoop`` +
+    ``adapters.JsonLLMModelAdapter``), with optional ``subagents`` delegation.
+    """
 
     name = "llm_agent"
 
-    def __init__(self, client, max_calls: int = MAX_TOOL_CALLS):
+    def __init__(self, client, max_calls: int = MAX_TOOL_CALLS, subagents: Optional[Sequence[Any]] = None):
         self.client = client
         self.max_calls = max_calls
+        self.subagents = list(subagents or ())
         self.rejections = 0
 
     def decide(self, case: UnitCase) -> Decision:
-        ledger = ToolLedger(case)
-        messages = [
-            {
-                "role": "system",
-                "content": SYSTEM_PROMPT.format(
-                    flags=", ".join(case.flags), tools=", ".join(TOOLS), max_calls=self.max_calls
-                ),
-            },
-            {
-                "role": "user",
-                "content": json.dumps(
-                    {"unit_id": case.unit_id, "base_prediction": case.base_pred, "sd": case.residual_sd}
-                ),
-            },
-        ]
-        for _ in range(self.max_calls + 1):
-            reply = self.client.complete_json(messages)
-            messages.append({"role": "assistant", "content": json.dumps(reply)})
-            if reply.get("action") == "call_tool" and len(ledger.calls) < self.max_calls and reply.get("tool") in TOOLS:
-                call_id, output = ledger.call(reply["tool"])
-                messages.append(
-                    {"role": "user", "content": json.dumps({"call_id": call_id, "output": output}, default=float)}
-                )
-                continue
-            if reply.get("action") == "final":
-                return self._finalise(case, ledger, reply)
-            break
-        self.rejections += 1
-        return Decision(
-            "keep", case.base_pred, [c["tool"] for c in ledger.calls.values()], "no valid final decision", True
-        )
+        from urban_resilience.adapters import JsonLLMModelAdapter, unit_case_to_context
+        from urban_resilience.application import AgentLoop, LoopConfig
+        from urban_resilience.domain import ToolRegistry
 
-    def _finalise(self, case: UnitCase, ledger: ToolLedger, reply: Dict[str, Any]) -> Decision:
-        called = [c["tool"] for c in ledger.calls.values()]
-        action = reply.get("decision")
-        problems = ledger.verify(reply.get("evidence", []))
-        if action not in ACTIONS or problems or (action != "keep" and not reply.get("evidence")):
+        registry = ToolRegistry()
+        for name, fn in TOOLS.items():
+            registry.register_fn(name, lambda _ctx, _fn=fn: _fn(case))
+        tool_names = list(TOOLS) + [s.name for s in self.subagents]
+        loop = AgentLoop(
+            model=JsonLLMModelAdapter(self.client, decision_field="decision"),
+            tools=registry,
+            config=LoopConfig(
+                max_tool_calls=self.max_calls,
+                valid_decisions=ACTIONS,
+                fallback_decision="keep",
+                decisions_exempt_from_evidence={"keep"},
+                unknown_decision_reason="unknown_action",
+            ),
+            subagents=self.subagents,
+        )
+        res = loop.run(
+            context=unit_case_to_context(case),
+            system_prompt=SYSTEM_PROMPT.format(
+                flags=", ".join(case.flags), tools=", ".join(tool_names), max_calls=self.max_calls
+            ),
+            initial_user_message=json.dumps(
+                {"unit_id": case.unit_id, "base_prediction": case.base_pred, "sd": case.residual_sd}
+            ),
+        )
+        called = [r.tool_name for r in res.tool_records]
+        calls = [{"call_id": r.call_id, "tool": r.tool_name, "output": r.output} for r in res.tool_records]
+        transcript = [{"role": m.role, "content": m.content} for m in res.conversation.messages]
+        cited = (
+            [{"call_id": c.call_id, "key": c.key, "value": c.value} for c in res.final_response.citations]
+            if res.final_response is not None
+            else []
+        )
+        if res.rejected:
             self.rejections += 1
-            return Decision("keep", case.base_pred, called, f"rejected: {problems or 'missing evidence'}", True)
-        if action == "adjust":
-            value = reply.get("value")
-            if not isinstance(value, (int, float)):
+            return Decision(
+                "keep",
+                case.base_pred,
+                called,
+                res.rationale,
+                True,
+                evidence=cited,
+                problems=list(res.problems),
+                rejection=res.rejection_reason,
+                calls=calls,
+                transcript=transcript,
+            )
+        if res.decision == "adjust":
+            value = res.final_response.payload.get("value") if res.final_response is not None else None
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
                 self.rejections += 1
-                return Decision("keep", case.base_pred, called, "rejected: adjust without value", True)
-            return Decision("adjust", bounded(case, float(value)), called, reply.get("rationale", ""))
-        return Decision(action, case.base_pred, called, reply.get("rationale", ""))
+                return Decision(
+                    "keep",
+                    case.base_pred,
+                    called,
+                    "rejected: adjust without value",
+                    True,
+                    evidence=cited,
+                    rejection="adjust_without_value",
+                    calls=calls,
+                    transcript=transcript,
+                )
+            return Decision(
+                "adjust",
+                bounded(case, float(value)),
+                called,
+                res.rationale,
+                evidence=cited,
+                calls=calls,
+                transcript=transcript,
+            )
+        return Decision(
+            res.decision,
+            case.base_pred,
+            called,
+            res.rationale,
+            evidence=cited,
+            calls=calls,
+            transcript=transcript,
+        )
 
 
 # --------------------------------------------------------------------------------------------- evaluation
@@ -458,7 +508,7 @@ def score_policy(
 
 def run_hb_calibration(
     target: str = "excess_cumulative_loss",
-    panel: str = "expanded",
+    panel: str = "1000m",
     budget: int = DEFAULT_BUDGET,
     llm_client=None,
 ) -> Dict[str, Any]:
@@ -480,10 +530,9 @@ def run_hb_calibration(
     for event, cases in cases_by_event.items():
         observed = observed_by_event[event]
         group = config.event_groups[event]
-        train_cases = [c for e, cs in cases_by_event.items() if config.event_groups[e] != group for c in cs]
-        train_obs = {
-            k: v for e, o in observed_by_event.items() if config.event_groups[e] != group for k, v in o.items()
-        }
+        train = [(c, e) for e, cs in cases_by_event.items() if config.event_groups[e] != group for c in cs]
+        train_cases = [c for c, _ in train]
+        train_obs = [observed_by_event[e][c.unit_id] for c, e in train]
         policies = [FixedPolicy(), RandomPolicy(seed=0), LearnedRouter().fit(train_cases, train_obs)]
         if llm_client is not None:
             policies.append(LLMAgentPolicy(llm_client))
@@ -500,3 +549,154 @@ def pd_value_counts(items: Sequence[str]) -> Dict[str, int]:
     for item in items:
         out[item] = out.get(item, 0) + 1
     return out
+
+
+# --------------------------------------------------------------------------------------------- test-run support
+NON_LLM_CONTROLLERS = ("fixed_order", "random_order", "learned_router")
+
+
+def case_to_dict(case: UnitCase) -> Dict[str, Any]:
+    """A case as plain JSON (cases are stored once so that a resumed run decides on exactly the same inputs)."""
+    return json.loads(json.dumps(asdict(case), default=float))
+
+
+def case_from_dict(item: Dict[str, Any]) -> UnitCase:
+    """Inverse of ``case_to_dict`` (JSON nulls come back as NaN)."""
+
+    def num(v):
+        return float("nan") if v is None else v
+
+    return UnitCase(
+        unit_id=str(item["unit_id"]),
+        base_pred=num(item["base_pred"]),
+        pred_a=num(item["pred_a"]),
+        neighbour_pred=num(item["neighbour_pred"]),
+        residual_sd=num(item["residual_sd"]),
+        features={k: num(v) for k, v in item["features"].items()},
+        flags=list(item.get("flags", [])),
+        priority=num(item.get("priority", 0.0)),
+        event_context={k: num(v) for k, v in item.get("event_context", {}).items()},
+    )
+
+
+def load_hard_case_records(path: Path) -> Dict[tuple, Dict[str, Any]]:
+    """Latest record per (event_id, unit_id) of a hard-case run file; a later successful retry replaces an error."""
+    from urban_resilience.adapters import JsonlSessionStore
+
+    return JsonlSessionStore(path, subject_key="unit_id").load_records()
+
+
+def run_hard_case_batch(
+    cases_by_event: Dict[str, Sequence[UnitCase]],
+    make_policy: Callable[[], Any],
+    out_path: Path,
+    workers: int = 8,
+) -> pd.DataFrame:
+    """Runs a controller over the hard cases of each event (events in order, cases in parallel threads).
+
+    Backed by ``application.BatchRunner`` and ``adapters.JsonlSessionStore`` for resumable persistence and redaction.
+    """
+    from urban_resilience.adapters import JsonlSessionStore, redact_secrets
+    from urban_resilience.application import BatchRunner
+
+    store = JsonlSessionStore(out_path, subject_key="unit_id")
+
+    def counters(policy) -> tuple[Dict[str, int], Dict[str, int]]:
+        client = getattr(policy, "client", None)
+        usage, served = getattr(client, "token_usage", None), getattr(client, "served_models", None)
+        return (dict(usage) if isinstance(usage, dict) else {}), (dict(served) if isinstance(served, dict) else {})
+
+    def items_for_event(event_id: str, _records: Dict[tuple, Dict[str, Any]]):
+        return [(c.unit_id, c) for c in cases_by_event[event_id]]
+
+    def execute_item(policy: Any, event_id: str, case: UnitCase):
+        before, served_before = counters(policy)
+        started = time.perf_counter()
+        try:
+            d, error = policy.decide(case), None
+        except Exception as exc:  # recorded and retried on the next run
+            d, error = None, redact_secrets(f"{type(exc).__name__}: {exc}")[:500]
+        after, served_after = counters(policy)
+        rec = {
+            "event_id": event_id,
+            "unit_id": case.unit_id,
+            "policy": getattr(policy, "name", "policy"),
+            "action": d.action if d else None,
+            "value": d.value if d else None,
+            "base_pred": case.base_pred,
+            "flags": list(case.flags),
+            "tools": list(d.tools_called) if d else [],
+            "n_tools": len(d.tools_called) if d else 0,
+            "rejected": bool(d.rejected) if d else None,
+            "rejection": d.rejection if d else None,
+            "rationale": redact_secrets(d.rationale) if d else "",
+            "evidence": d.evidence if d else [],
+            "problems": [redact_secrets(p) for p in d.problems] if d else [],
+            "calls": d.calls if d else [],
+            "tokens": {k: after[k] - before.get(k, 0) for k in after},
+            "served_models": {
+                k: v - served_before.get(k, 0) for k, v in served_after.items() if v != served_before.get(k, 0)
+            },
+            "seconds": round(time.perf_counter() - started, 3),
+            "error": error,
+        }
+        trace = (
+            {"event_id": event_id, "unit_id": case.unit_id, "messages": d.transcript}
+            if d is not None and d.transcript is not None
+            else None
+        )
+        return rec, None, trace
+
+    records = BatchRunner(store, workers=workers).run_events(
+        list(cases_by_event), make_policy, items_for_event, execute_item
+    )
+    rows = [rec for (e, _), rec in records.items() if e in cases_by_event]
+    return pd.DataFrame(rows)
+
+
+def compare_controllers(
+    decisions: pd.DataFrame,
+    llm: str = "llm_agent",
+    baselines: Sequence[str] = NON_LLM_CONTROLLERS,
+    n_boot: int = 1000,
+    seed: int = 0,
+) -> Dict[str, Any]:
+    """The pre-registered H-B comparison on hard cases (addendum 4).
+
+    ``decisions`` has one row per (event_id, unit_id, policy) with ``action``, ``value``, ``base_pred`` and ``observed``.
+    A case's gain is ``|base - observed| - |final - observed|`` (positive = the controller improved the base model);
+    withheld cases (``abstain``) have no gain. The best non-LLM controller is the one with the highest mean gain on the
+    cases it kept, pooled over events. The statistic is the mean of ``gain(LLM) - gain(best)`` over the cases both kept,
+    with a 95% interval from ``n_boot`` bootstrap resamples of those cases (seeded): lower bound > 0 -> supported,
+    upper bound < 0 -> not supported, otherwise inconclusive.
+    """
+    frame = decisions.copy()
+    final = frame["value"].astype(float)
+    kept = frame["action"] != "abstain"
+    frame["gain"] = np.where(
+        kept,
+        np.abs(frame["base_pred"].astype(float) - frame["observed"]) - np.abs(final - frame["observed"]),
+        np.nan,
+    )
+    gains = frame.set_index(["event_id", "unit_id", "policy"])["gain"].unstack("policy")  # one row per case
+    summary = {
+        p: {
+            "cases": int((frame["policy"] == p).sum()),
+            "kept": int(gains[p].notna().sum()) if p in gains else 0,
+            "mean_gain_on_kept": float(gains[p].mean()) if p in gains and gains[p].notna().any() else float("nan"),
+        }
+        for p in [*baselines, llm]
+    }
+    available = [b for b in baselines if b in gains and gains[b].notna().any()]
+    if llm not in gains or not available:
+        return {"decision": "inconclusive", "reason": "missing controller results", "controllers": summary}
+    best = max(available, key=lambda b: summary[b]["mean_gain_on_kept"])
+    paired = (gains[llm] - gains[best]).dropna().to_numpy(dtype=float)
+    out: Dict[str, Any] = {"best_non_llm": best, "cases_both_kept": int(len(paired)), "controllers": summary}
+    if len(paired) == 0:
+        return {**out, "decision": "inconclusive", "reason": "no case kept by both"}
+    rng = np.random.default_rng(seed)
+    boot = np.array([paired[rng.integers(0, len(paired), len(paired))].mean() for _ in range(n_boot)])
+    low, high = (float(v) for v in np.percentile(boot, [2.5, 97.5]))
+    decision = "supported" if low > 0 else "not_supported" if high < 0 else "inconclusive"
+    return {**out, "mean_gain_difference": float(paired.mean()), "ci95": [low, high], "decision": decision}

@@ -1,4 +1,4 @@
-"""Grid-level (500 m and coarser) data layer for high-resolution resilience prediction."""
+"""Grid-level resilience analysis: panels, placebo-calibrated targets, evaluation, agents and the test run."""
 
 from urban_resilience.grid.baseline import (
     HourOfWeekBaseline,

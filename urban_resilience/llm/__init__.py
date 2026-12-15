@@ -1,4 +1,4 @@
-"""LLM abstractions, client protocols, schemas, and mock testing utilities."""
+"""LLM client (OpenAI-compatible, configured by environment), mock and replay clients."""
 
 from urban_resilience.llm.client import (
     EnvironmentConfiguredLLMClient,
@@ -6,26 +6,5 @@ from urban_resilience.llm.client import (
     MockLLMClient,
     get_llm_client,
 )
-from urban_resilience.llm.schemas import (
-    AgentDecision,
-    FeatureQuality,
-    FeatureReport,
-    FeatureValue,
-    PlannerDecision,
-    ToolCall,
-    ToolResult,
-)
 
-__all__ = [
-    "LLMClient",
-    "MockLLMClient",
-    "EnvironmentConfiguredLLMClient",
-    "get_llm_client",
-    "ToolCall",
-    "ToolResult",
-    "FeatureQuality",
-    "FeatureValue",
-    "FeatureReport",
-    "AgentDecision",
-    "PlannerDecision",
-]
+__all__ = ["LLMClient", "MockLLMClient", "EnvironmentConfiguredLLMClient", "get_llm_client"]

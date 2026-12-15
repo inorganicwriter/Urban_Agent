@@ -31,6 +31,41 @@
       "name": "2024 Dragon Boat Festival",
       "start": "2024-06-08",
       "end": "2024-06-10"
+    },
+    {
+      "name": "2026 New Year's Day",
+      "start": "2026-01-01",
+      "end": "2026-01-03"
+    },
+    {
+      "name": "2026 Spring Festival",
+      "start": "2026-02-15",
+      "end": "2026-02-23"
+    },
+    {
+      "name": "2026 Qingming Festival",
+      "start": "2026-04-04",
+      "end": "2026-04-06"
+    },
+    {
+      "name": "2026 Labour Day",
+      "start": "2026-05-01",
+      "end": "2026-05-05"
+    },
+    {
+      "name": "2026 Dragon Boat Festival",
+      "start": "2026-06-19",
+      "end": "2026-06-21"
+    },
+    {
+      "name": "2026 Mid-Autumn Festival",
+      "start": "2026-09-25",
+      "end": "2026-09-27"
+    },
+    {
+      "name": "2026 National Day",
+      "start": "2026-10-01",
+      "end": "2026-10-07"
     }
   ],
   "notes": "Calendar is used only as a confounder flag, not to infer disaster impacts. Event-specific adjusted workdays and large activities require separate review. adjusted_workdays are weekend dates worked in exchange for holidays (confirmed in data: 2024-02-04/02-18/04-07 at 34-45M persons vs ~20M on ordinary Saturdays); hour-of-week baselines must not treat them as weekends.",
@@ -69,6 +104,36 @@
       "date": "2024-05-11",
       "weekday": "Sat",
       "for": "2024 Labour Day"
+    },
+    {
+      "date": "2026-01-04",
+      "weekday": "Sun",
+      "for": "2026 New Year's Day"
+    },
+    {
+      "date": "2026-02-14",
+      "weekday": "Sat",
+      "for": "2026 Spring Festival"
+    },
+    {
+      "date": "2026-02-28",
+      "weekday": "Sat",
+      "for": "2026 Spring Festival"
+    },
+    {
+      "date": "2026-05-09",
+      "weekday": "Sat",
+      "for": "2026 Labour Day"
+    },
+    {
+      "date": "2026-09-20",
+      "weekday": "Sun",
+      "for": "2026 National Day"
+    },
+    {
+      "date": "2026-10-10",
+      "weekday": "Sat",
+      "for": "2026 National Day"
     }
   ]
 }

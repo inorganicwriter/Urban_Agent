@@ -91,9 +91,24 @@ def population_by_cell(cells: pd.DataFrame, path: Optional[Path] = None) -> pd.D
     )
 
 
-def terrain_by_cell(cells: pd.DataFrame, tiles: Optional[Iterable[Path]] = None, block: int = 5) -> pd.DataFrame:
-    from urban_resilience.data.beijing_context_builder import _block_mean, slope_degrees
+def _block_mean(array: np.ndarray, block: int) -> np.ndarray:
+    """Mean over non-overlapping ``block x block`` pixel blocks (edges that do not fill a block are dropped)."""
+    rows, cols = (array.shape[0] // block) * block, (array.shape[1] // block) * block
+    trimmed = array[:rows, :cols]
+    return trimmed.reshape(rows // block, block, cols // block, block).mean(axis=(1, 3))
 
+
+def slope_degrees(
+    elevation: np.ndarray, pixel_deg_x: float, pixel_deg_y: float, row_latitudes: np.ndarray
+) -> np.ndarray:
+    """Slope in degrees for a geographic (EPSG:4326) elevation grid, with latitude-aware pixel spacing."""
+    dy_m = abs(pixel_deg_y) * 110_574.0
+    dx_m = abs(pixel_deg_x) * 111_320.0 * np.cos(np.radians(row_latitudes))[:, None]
+    dz_dy, dz_dx = np.gradient(elevation)
+    return np.degrees(np.arctan(np.hypot(dz_dx / dx_m, dz_dy / dy_m)))
+
+
+def terrain_by_cell(cells: pd.DataFrame, tiles: Optional[Iterable[Path]] = None, block: int = 5) -> pd.DataFrame:
     assigner = CellAssigner(cells)
     n = len(cells)
     elev_s, elev_c = np.zeros(n), np.zeros(n)

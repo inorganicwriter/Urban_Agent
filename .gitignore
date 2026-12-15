@@ -28,23 +28,38 @@ htmlcov/
 /data/**/*.pbf
 /data/**/*.tif
 /data/**/*.zip
-# Gaode raw grid extracts and the local EDA notebook (internal-use data, outputs may embed it)
+/data/**/*.parquet
+/data/**/*.npz
+/data/**/*.npy
+/data/**/*.geojson
+/data/**/*.gpkg
+/data/**/*.sqlite
+/data/**/*.db
+# Gaode raw grid extracts, coordinates and the local EDA notebook (internal-use data)
 /data/AI_Resilience/**/500grid/
+/data/AI_Resilience/北京市500m网格流入量及OD汇总数据/
+/data/beijing_context/grid_to_district_weights.csv
 
-# Raw downloads and generated event tables (registries remain versionable)
+# Raw downloads, runtime status, text ledgers and generated event tables (registries remain versionable)
 /data/beijing_sources/raw/*
 !/data/beijing_sources/raw/historical_osm_*.json
 /data/beijing_sources/raw/*_district_metrics.json
 /data/beijing_sources/research_asset_inventory.json
+/data/beijing_sources/download_status.json
+/data/beijing_sources/gridded_hourly_precip*.npz
+/data/beijing_sources/text/
 /data/beijing_sources/derived/
 /data/beijing_sources/processed/
 /data/beijing_sources/numerical_forecasts/
-/data/external/*/activity.csv
-/data/external/*/od.csv
-/data/external/*/weather.csv
-/data/external/*/station_weather.csv
-/data/external/*/model_forecast_weather.csv
-/data/external/*/impacts.csv
+# Legacy district-level event packages (kept locally, out of the repository since 2026-12-11)
+/data/legacy/
+
+# Internal research notes, paper drafts, preregistration logs and data request inventories
+/docs/paper_*.md
+/docs/resilience_framework.md
+/docs/preregistration_*.md
+/docs/agentic_layer_design.md
+/data/beijing_requests/
 
 # Local configuration / secrets
 .env

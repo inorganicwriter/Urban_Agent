@@ -297,10 +297,9 @@ def build_beijing_expanded_panel(
     output_dir: Optional[Path | str] = None, threshold: float = 300.0, medians_cache: Optional[Path | str] = None
 ) -> Dict[str, Any]:
     from urban_resilience.config import ProjectPaths
-    from urban_resilience.data.beijing_loader import BeijingSpatialDataLoader
+    from urban_resilience.grid.build import load_registry, registry_path
 
-    loader = BeijingSpatialDataLoader()
-    registry, root = loader.load_registry(), loader.root
+    registry, root = load_registry(), registry_path().parent
     sources = json.loads(
         (ProjectPaths.DATA_DIR / "AI_Resilience" / "beijing_mobility_sources.json").read_text(encoding="utf-8")
     )

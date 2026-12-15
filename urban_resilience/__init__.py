@@ -1,35 +1,5 @@
-"""Urban Resilience Anticipatory Multi-Agent Prediction Framework.
+"""Grid-level urban resilience in Beijing: placebo-calibrated measurement, anticipation and agent diagnosis.
 
-A multi-agent cognitive architecture for ex-ante urban resilience modeling,
-integrating mobility dynamics, static context, ReAct-based domain agents,
-evidence synthesis with targeted follow-up, and anticipatory disruption forecasting.
+Code lives in ``urban_resilience.grid`` (panels, targets, evaluation, agents, the one-shot test run); ``urban_resilience.
+llm`` is the LLM client and ``urban_resilience.data`` holds the two public-data converters the grid pipeline uses.
 """
-
-__version__ = "1.0.0"
-__author__ = "Urban Agent Team"
-
-from urban_resilience.types import (
-    UrbanContext,
-    MobilityNetwork,
-    EventContext,
-    AgentEvidence,
-    ResiliencePrediction,
-    SpatialResilienceOutlook,
-    ValidationResult,
-)
-from urban_resilience.pipeline import UrbanResiliencePipeline
-from urban_resilience.cli import main as cli_main
-from urban_resilience.api import app as fastapi_app
-
-__all__ = [
-    "UrbanContext",
-    "MobilityNetwork",
-    "EventContext",
-    "AgentEvidence",
-    "ResiliencePrediction",
-    "SpatialResilienceOutlook",
-    "ValidationResult",
-    "UrbanResiliencePipeline",
-    "cli_main",
-    "fastapi_app",
-]
