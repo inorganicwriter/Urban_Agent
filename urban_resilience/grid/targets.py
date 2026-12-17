@@ -16,19 +16,20 @@ import numpy as np
 import pandas as pd
 
 from urban_resilience.config import ProjectPaths
+from urban_resilience.data.calendar import HOLIDAY_CALENDAR as HOLIDAYS
+from urban_resilience.data.registry import EVENT_REGISTRY, load_grid_events  # noqa: F401 - re-exported
+from urban_resilience.fileio import write_text_atomic
 from urban_resilience.grid.baseline import load_calendar_exclusions
+from urban_resilience.grid.crs import gcj02_to_wgs84
 from urban_resilience.grid.events import (
     eligibility_flags,
     screen_rain_events,
-    spec_from_dict,
     spec_to_dict,
     wet_and_event_dates,
 )
 from urban_resilience.grid.panel import GridPanel
 from urban_resilience.grid.response import EventSpec, compute_response, placebo_test
 
-EVENT_REGISTRY = ProjectPaths.DATA_DIR / "beijing_sources" / "grid_events.json"
-HOLIDAYS = ProjectPaths.DATA_DIR / "beijing_sources" / "holiday_calendar.json"
 TARGETS_DIR = ProjectPaths.OUTPUTS_DIR / "grid" / "targets"
 NOISE_BAND_SD = 2.0
 PRIMARY_TARGETS = ("excess_drop", "excess_cumulative_loss")  # decision 2A, 2026-11-20
@@ -106,12 +107,34 @@ def build_grid_event_registry(
     precip,  # urban_resilience.data.gridded_precip.GriddedPrecip
     registry: Dict[str, Any],
     path: Path | str = EVENT_REGISTRY,
+    holidays: Optional[Iterable[pd.Timestamp]] = None,
 ) -> List[Dict[str, Any]]:
-    """Screens rain events from precipitation over the panel period and records eligibility flags."""
+    """Screens rain events from precipitation over the panel period and records eligibility flags.
+
+    ``holidays`` are the holiday dates (no padding: eligibility adds its own +-1 day), by default from the registered
+    holiday calendar.
+
+    Only the period both the panel and the rainfall product cover is re-screened. Registered events outside it (for
+    instance test-period events integrated from other data) cannot be screened again from these inputs, so they are
+    kept unchanged instead of being dropped from the registry.
+    """
     city_hourly = precip.city_hourly()
     daily = precip.city_daily()
     events = screen_rain_events(city_hourly, daily["max_point_mm"], start=panel.timestamps[0], end=panel.timestamps[-1])
-    holidays = load_calendar_exclusions(HOLIDAYS, holiday_pad_days=0)  # eligibility adds its own +-1 day
+    tz = panel.timestamps.tz
+    lo = max(panel.timestamps[0], precip.times[0].tz_convert(tz))
+    hi = min(panel.timestamps[-1], precip.times[-1].tz_convert(tz))
+    path = Path(path)
+    previous = json.loads(path.read_text(encoding="utf-8")).get("events", []) if path.is_file() else []
+    screened_ids = {spec.event_id for spec in events}
+
+    def onset(record: Dict[str, Any]) -> pd.Timestamp:
+        value = pd.Timestamp(record["onset"])
+        return value.tz_localize(tz) if value.tzinfo is None else value.tz_convert(tz)
+
+    kept = [r for r in previous if r["event_id"] not in screened_ids and not (lo <= onset(r) < hi)]
+    if holidays is None:
+        holidays = load_calendar_exclusions(HOLIDAYS, holiday_pad_days=0)  # eligibility adds its own +-1 day
     blocked = wet_and_event_dates(daily, events)
     valid = pd.Series(panel.valid_hour, index=panel.timestamps)
     records = []
@@ -121,22 +144,24 @@ def build_grid_event_registry(
             spec, valid, holidays, registry.get("quality_gate", {}).get("excluded_intervals", []), others
         )
         records.append({**spec_to_dict(spec), "flags": flags})
+    if kept:
+        records = sorted(records + kept, key=onset)
     payload = {
-        "selection": "weather only: ERA5-Land lattice point daily >= 25 mm or city-mean daily >= 10 mm; "
+        "selection": "weather only: gridded model precipitation (see precip_source), lattice point daily >= 25 mm or "
+        "city-mean daily >= 10 mm; "
         "shock = first..last hour with city-mean >= 0.3 mm/h; mobility never consulted",
         "precip_source": precip.source,
-        "caveat": "ERA5-Land smooths convective rain; station totals can be several times higher.",
+        "caveat": "Gridded model precipitation (see precip_source) smooths convective rain; station totals can be "
+        "several times higher.",
         "events": records,
     }
-    path = Path(path)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    if kept:
+        payload["kept_outside_screened_period"] = {
+            "period": [lo.isoformat(), hi.isoformat()],
+            "event_ids": [r["event_id"] for r in kept],
+        }
+    write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2, default=str))
     return records
-
-
-def load_grid_events(path: Path | str = EVENT_REGISTRY, eligible_only: bool = True) -> List[EventSpec]:
-    """Events of the weather-only registry (eligible ones by default) as ``EventSpec``."""
-    records = json.loads(Path(path).read_text(encoding="utf-8"))["events"]
-    return [spec_from_dict(r) for r in records if r["flags"]["eligible"] or not eligible_only]
 
 
 def build_event_targets(
@@ -145,11 +170,19 @@ def build_event_targets(
     blocked_dates: Iterable[pd.Timestamp],
     output_root: Path | str = TARGETS_DIR,
     max_placebo_weeks: int = 16,
-    city_hourly: Optional[pd.Series] = None,
+    city_hourly: Optional[pd.Series | Dict[str, pd.Series]] = None,
+    calendar_exclusions: Optional[Iterable[pd.Timestamp]] = None,
 ) -> Dict[str, Any]:
-    """Computes curves, metrics and placebo statistics per event and scale; returns a compact summary."""
+    """Computes curves, metrics and placebo statistics per event and scale; returns a compact summary.
+
+    ``city_hourly`` (for the rain-peak window) is one series or, when events come from different rainfall products,
+    a mapping ``event_id -> series``. ``calendar_exclusions`` (holidays padded by a day, adjusted workdays) default to
+    the registered holiday calendar.
+    """
     output_root = Path(output_root)
-    holidays = load_calendar_exclusions(HOLIDAYS, holiday_pad_days=1)
+    holidays = (
+        load_calendar_exclusions(HOLIDAYS, holiday_pad_days=1) if calendar_exclusions is None else calendar_exclusions
+    )
     exclude = set(pd.Timestamp(d) for d in blocked_dates) | set(holidays)
     report: Dict[str, Any] = {}
     for spec in events:
@@ -179,8 +212,10 @@ def build_event_targets(
                     )
                 table = table.join(per_unit)
             peak_summary = None
-            if city_hourly is not None:
-                peak = peak_spec(spec, city_hourly)
+            peak_written = False
+            hourly = city_hourly.get(spec.event_id) if isinstance(city_hourly, dict) else city_hourly
+            if hourly is not None:
+                peak = peak_spec(spec, hourly)
                 if peak.onset != spec.onset or peak.shock_end != spec.shock_end:
                     peak_result = compute_response(panel, peak, exclude_dates=event_exclude)
                     peak_metrics = peak_result.metrics[["drop", "cumulative_loss", "rel_drop", "rel_cumulative_loss"]]
@@ -196,6 +231,7 @@ def build_event_targets(
                             unit_ids=np.asarray(peak_result.unit_ids),
                             **peak_stack,
                         )
+                        peak_written = True
                     peak_summary = {
                         "window": [peak.onset.isoformat(), peak.shock_end.isoformat()],
                         "placebos": len(peak_summary.get("placebo_onsets", [])),
@@ -203,6 +239,11 @@ def build_event_targets(
             directory = output_root / spec.event_id / panel_key(scale)
             directory.mkdir(parents=True, exist_ok=True)
             table.to_csv(directory / "units.csv", index_label="unit_id")
+            # placebo stacks of an earlier build must not outlive the targets they belonged to
+            if placebo.get("status") != "ok":
+                (directory / "placebo_metrics.npz").unlink(missing_ok=True)
+            if not peak_written:
+                (directory / "placebo_metrics_peak.npz").unlink(missing_ok=True)
             if placebo.get("status") == "ok":
                 # Per-placebo unit metrics, for placebo benchmarks of downstream prediction tests.
                 np.savez_compressed(
@@ -255,7 +296,8 @@ def target_diagnostics(
 
     Placebo-adjusted = event metric minus the unit's mean over its placebo windows; this removes unit-specific
     structure that also appears on ordinary days. Event pairs that are close in time share reference weeks, so
-    their agreement is partly mechanical; ``days_apart`` is reported for that reason.
+    their agreement is partly mechanical; ``days_apart`` is reported for that reason. ``precip`` is one rainfall
+    product or a mapping ``event_id -> product``.
     """
     from scipy.stats import spearmanr
 
@@ -280,9 +322,15 @@ def target_diagnostics(
         rain_links = {}
         if precip is not None and events:
             for e, table in tables.items():
-                idx = precip.nearest_index(table["longitude"].to_numpy(), table["latitude"].to_numpy())
-                mask = (precip.times >= events[e].onset) & (precip.times < events[e].shock_end)
-                rain = precip.precip[mask][:, idx].sum(axis=0)
+                product = precip.get(e) if isinstance(precip, dict) else precip
+                if product is None:
+                    continue
+                # unit coordinates are GCJ-02 (Gaode); rainfall products are read at WGS-84 locations
+                lon, lat = gcj02_to_wgs84(table["longitude"].to_numpy(), table["latitude"].to_numpy())
+                window = product.at_locations(lon, lat, events[e].onset, events[e].shock_end)["precip_mm"]
+                if np.asarray(window).shape[0] < events[e].shock_hours:
+                    continue  # the product does not cover this event: no rain link rather than a dry one
+                rain = np.asarray(window).sum(axis=0)
                 keep = table["identifiable"].to_numpy()
                 rain_links[e] = {
                     m: float(
@@ -303,25 +351,40 @@ def target_diagnostics(
 def run_phase2(
     scales: Iterable[int] = (500, 1000, 2000), rebuild_registry: bool = True, include_expanded: bool = True
 ) -> Dict[str, Any]:
-    """Rebuilds the event registry (optionally) and the targets of every eligible event and panel."""
-    from urban_resilience.data.gridded_precip import GriddedPrecip
-    from urban_resilience.grid.build import load_panel, load_registry
+    """Rebuilds the event registry (optionally) and the targets of every eligible event and panel.
 
-    precip = GriddedPrecip()
-    base = load_panel(500)
+    Rainfall is read from the product covering each event's own period (``CityDataBundle.precip_covering``): wet-day
+    exclusions, the rain-peak window and the rain diagnostics of a test-period event use the test-period product.
+    """
+    from urban_resilience.data import default_beijing_bundle
+    from urban_resilience.grid.build import load_registry
+
+    bundle = default_beijing_bundle(sources_root=EVENT_REGISTRY.parent)
+    base = bundle.load_panel("500m")
     if rebuild_registry or not EVENT_REGISTRY.is_file():
-        build_grid_event_registry(base, precip, load_registry())
-    all_events = load_grid_events(eligible_only=False)
-    eligible = load_grid_events(eligible_only=True)
-    blocked = wet_and_event_dates(precip.city_daily(), all_events)
-    panels: Dict[Any, GridPanel] = {scale: (base if scale == 500 else load_panel(scale)) for scale in scales}
-    expanded_dir = ProjectPaths.OUTPUTS_DIR / "grid" / "expanded_500m"
-    if include_expanded and (expanded_dir / "meta.json").is_file():
-        panels["expanded"] = GridPanel.load(expanded_dir)
-    report = build_event_targets(panels, eligible, blocked, city_hourly=precip.city_hourly())
+        precip = bundle.load_precip(year=int(base.timestamps[0].year))  # screening covers the 500 m panel's period
+        holidays = bundle.calendar.calendar_exclusions(holiday_pad_days=0)
+        build_grid_event_registry(base, precip, load_registry(), holidays=holidays)
+    all_events = bundle.events.load_events(eligible_only=False)
+    eligible = bundle.events.load_events(eligible_only=True)
+    blocked = bundle.blocked_dates(all_events)
+    products = {e.event_id: bundle.precip_covering(e.onset, e.shock_end) for e in eligible}
+    panels: Dict[Any, GridPanel] = {
+        scale: (base if scale == 500 else bundle.load_panel(f"{scale}m")) for scale in scales
+    }
+    if include_expanded and "expanded" in bundle.mobility.available_panels():
+        panels["expanded"] = bundle.load_panel("expanded")
+    city_hourly = {e: p.city_hourly() for e, p in products.items()}
+    report = build_event_targets(
+        panels,
+        eligible,
+        blocked,
+        city_hourly=city_hourly,
+        calendar_exclusions=bundle.calendar.calendar_exclusions(holiday_pad_days=1),
+    )
     if len(eligible) >= 2:
         diagnostics = target_diagnostics(
-            [e.event_id for e in eligible], panels.keys(), precip, {e.event_id: e for e in eligible}
+            [e.event_id for e in eligible], panels.keys(), products, {e.event_id: e for e in eligible}
         )
         (TARGETS_DIR / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2), encoding="utf-8")
     return report

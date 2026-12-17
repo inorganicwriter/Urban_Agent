@@ -263,16 +263,37 @@ def measure_event(
 
 
 def baseline_exclusions(panel: GridPanel, bundle=None) -> set:
-    """Dates kept out of every label baseline, as in ``targets.run_phase2``: wet days and every registered event
-    window (from the rainfall product matching the panel's period), plus holidays padded by one day."""
+    """Dates kept out of every label baseline, as in ``targets.run_phase2``: wet days (from the rainfall product of
+    each registered event's period, not only the panel's first year) and every registered event window, plus
+    holidays padded by one day. ``panel`` is kept for the call signature."""
     from urban_resilience.data import default_beijing_bundle
-    from urban_resilience.grid.events import wet_and_event_dates
 
+    del panel
     data_bundle = bundle or default_beijing_bundle()
-    year = int(panel.timestamps[0].year) if len(panel.timestamps) else None
-    precip = data_bundle.load_precip(year=year)
-    blocked = wet_and_event_dates(precip.city_daily(), data_bundle.events.load_events(eligible_only=False))
+    blocked = data_bundle.blocked_dates(data_bundle.events.load_events(eligible_only=False))
     return set(pd.Timestamp(d) for d in blocked) | set(data_bundle.calendar.calendar_exclusions(holiday_pad_days=1))
+
+
+def measurement_inputs(panel: GridPanel, spec: EventSpec, exclude: Iterable[pd.Timestamp]) -> str:
+    """Fingerprint of what one ``measure_event`` result depends on: the event, the panel's units, hours and values,
+    and the excluded dates. A cached result is reused only when it matches."""
+    import hashlib
+
+    from urban_resilience.grid.events import spec_to_dict
+
+    digest = hashlib.sha256()
+    meta = {
+        "spec": spec_to_dict(spec),
+        "units": [str(u) for u in panel.unit_ids],
+        "hours": [str(panel.timestamps[0]), str(panel.timestamps[-1]), len(panel.timestamps)] if len(panel.timestamps)
+        else [],
+        "exclude": sorted(str(pd.Timestamp(d).date()) for d in exclude),
+        "scale_m": panel.scale_m,
+    }
+    digest.update(json.dumps(meta, sort_keys=True, default=str).encode())
+    digest.update(np.ascontiguousarray(panel.values, dtype=np.float32).tobytes())
+    digest.update(np.ascontiguousarray(panel.valid_hour, dtype=bool).tobytes())
+    return digest.hexdigest()
 
 
 def run_measurement(
@@ -286,9 +307,12 @@ def run_measurement(
 ) -> Dict[str, Any]:
     """Recovery, curves (native panel) and the scale table (every level) for the given events; writes JSON.
 
-    Resumable per event and level: ``<out_dir>/<event>/<level>.json`` is reused when present.
+    Resumable per event and level: ``<out_dir>/<event>/<level>.json`` is reused when its recorded ``inputs``
+    fingerprint (``measurement_inputs``) matches; a result computed from other inputs is recomputed. Files are written
+    atomically, so an interrupted run never leaves a truncated result behind.
     """
     from urban_resilience.data import default_beijing_bundle
+    from urban_resilience.fileio import write_text_atomic
 
     out_dir = Path(out_dir)
     data_bundle = bundle or default_beijing_bundle()
@@ -301,15 +325,15 @@ def run_measurement(
         report[event_id] = {}
         for level, p in panels.items():
             path = out_dir / event_id / f"{level}.json"
-            if path.is_file():
-                item = json.loads(path.read_text(encoding="utf-8"))
-            else:
+            inputs = measurement_inputs(p, specs[event_id], exclude)
+            item = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+            if item is None or item.get("inputs") != inputs:
                 item = measure_event(p, specs[event_id], exclude, with_loss=True)
                 item["scale_m"] = p.scale_m
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(item, indent=1, default=float), encoding="utf-8")
-            report[event_id][level] = {k: v for k, v in item.items() if k != "curve_series"}
-    (out_dir / "summary.json").write_text(json.dumps(report, indent=2, default=float), encoding="utf-8")
+                item["inputs"] = inputs
+                write_text_atomic(path, json.dumps(item, indent=1, default=float))
+            report[event_id][level] = {k: v for k, v in item.items() if k not in ("curve_series", "inputs")}
+    write_text_atomic(out_dir / "summary.json", json.dumps(report, indent=2, default=float))
     return report
 
 

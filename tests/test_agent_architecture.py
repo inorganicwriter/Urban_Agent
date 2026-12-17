@@ -53,6 +53,20 @@ def test_layer_import_boundaries_are_strict():
         ), f"application layer must not import {mod}"
 
 
+def test_data_layers_depend_downward_only():
+    """core <- data <- grid: the science types import no project package, and the data layer never imports the
+    science code (it reads stored data; grid builds it)."""
+    core_imports = _imported_modules(PKG_ROOT / "core")
+    for mod in core_imports:
+        assert not (mod.startswith("urban_resilience.") and not mod.startswith("urban_resilience.core")), (
+            f"core must not import {mod}"
+        )
+    for mod in _imported_modules(PKG_ROOT / "data"):
+        assert not mod.startswith(
+            ("urban_resilience.grid", "urban_resilience.application", "urban_resilience.adapters", "urban_resilience.llm")
+        ), f"data layer must not import {mod}"
+
+
 class _StubLLMClient:
     def __init__(self, replies: List[Dict[str, Any]]):
         self._replies = list(replies)

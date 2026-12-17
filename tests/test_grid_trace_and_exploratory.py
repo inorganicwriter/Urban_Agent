@@ -180,9 +180,8 @@ def test_citywide_gate_reports_the_preregistered_metric(tmp_path, monkeypatch):
 
 
 def test_external_arm_samples_by_record_status_and_hides_impacts(tmp_path, monkeypatch):
-    import urban_resilience.grid.build as build
     import urban_resilience.grid.mechanism_agent as agent
-    import urban_resilience.grid.targets as targets
+    from tests.test_grid_text_and_test_run import fake_bundle
 
     start = pd.Timestamp("2024-05-24 23:00", tz="Asia/Shanghai")
 
@@ -202,15 +201,15 @@ def test_external_arm_samples_by_record_status_and_hides_impacts(tmp_path, monke
     text = TextEvidence.load(tmp_path / "none.csv", ip)
     seen = []
 
-    def fake_cases(event_id, panel="1000m", memory=None, city_rain_total_mm=None, text=None, include_impacts=True):
+    def fake_cases(event_id, panel="1000m", memory=None, city_rain_total_mm=None, text=None, include_impacts=True,
+                   bundle=None):
         seen.append((text is not None, include_impacts))
         return [_case(a, event_id) for a in ids]
 
-    monkeypatch.setattr(targets, "load_grid_events", lambda eligible_only=True: [Spec()])
-    monkeypatch.setattr(build, "load_panel", lambda scale: type("P", (), {"cells": cells})())
     monkeypatch.setattr(agent, "build_area_cases", fake_cases)
     learned = type("L", (), {"as_tool": lambda self: (lambda case: {"predicted_mechanism": "x", "probability": 0.5})})()
-    arm = external_llm_arm(["E"], tmp_path, ScriptedRuleClient, learned, text, per_group=2)
+    arm = external_llm_arm(["E"], tmp_path, ScriptedRuleClient, learned, text, per_group=2,
+                           bundle=fake_bundle([Spec()], cells))
     assert arm["design"]["E"] == {"with_record": 2, "without_record": 2} and arm["areas"] == 4
     assert {"u0", "u1"} <= set(arm["sample"]["E"])
     assert (True, False) in seen  # the agent's cases carry warnings but never impact records

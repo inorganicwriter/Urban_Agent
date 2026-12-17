@@ -34,7 +34,7 @@ def _case(**overrides):
         base_pred=2.0,
         pred_a=0.5,
         neighbour_pred=0.2,
-        residual_sd=1.0,
+        pred_sd=1.0,
         features=features,
         flags=["neighbour_conflict"],
         event_context={"median_valid_days": 40.0, "event_has_rain_history": True},

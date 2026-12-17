@@ -167,10 +167,9 @@ def build_beijing_grid_panels(
             "invalid_pair_hours": od.metadata["invalid_pair_hours"],
             "coverage_note": od.metadata["coverage_note"],
         }
-    from urban_resilience.grid.baseline import load_holiday_dates
+    from urban_resilience.data.calendar import HOLIDAY_CALENDAR, load_holiday_dates
 
-    holiday_path = ProjectPaths.DATA_DIR / "beijing_sources" / "holiday_calendar.json"
-    holidays = load_holiday_dates(holiday_path) if holiday_path.is_file() else set()
+    holidays = load_holiday_dates(HOLIDAY_CALENDAR) if HOLIDAY_CALENDAR.is_file() else set()
     report["suspected_level_shifts"] = detect_weekday_level_shifts(base, holidays)
     report["suspected_level_shift_note"] = (
         "Not applied as exclusions; registry excluded_intervals are unchanged. Analyses must decide explicitly."

@@ -8,20 +8,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from typing import Dict, List, Optional, Sequence, Set
 
 import pandas as pd
 
 from urban_resilience.config import ProjectPaths
+from urban_resilience.core.events import EventSpec
+from urban_resilience.core.panel import GridPanel
+from urban_resilience.data import registry, text_evidence
+from urban_resilience.data.calendar import load_adjusted_workdays, load_calendar_exclusions, load_holiday_dates
 from urban_resilience.data.gridded_precip import DEFAULT_PATH as DEFAULT_PRECIP_PATH, GriddedPrecip
 from urban_resilience.data.interfaces import CityDataBundle
-from urban_resilience.grid.baseline import (
-    load_adjusted_workdays,
-    load_calendar_exclusions,
-    load_holiday_dates,
-)
-from urban_resilience.grid.panel import GridPanel
-from urban_resilience.grid.response import EventSpec
+from urban_resilience.data.static_features import panel_static_features
 
 BEIJING_CALIBRATION_EVENTS = (
     "BJGRID_20230908_RAIN",
@@ -55,43 +54,84 @@ class LocalMobilityProvider:
         return found
 
 
+YEAR_PRODUCT = re.compile(r"gridded_hourly_precip_(\d{4})\.npz")
+
+
 @dataclass
 class LocalPrecipitationProvider:
-    """Loads gridded hourly precipitation archives, selecting a year-specific file when available."""
+    """Loads gridded hourly precipitation archives: ``gridded_hourly_precip_<year>.npz`` for that year when present,
+    else the default archive (2023-24).
+
+    ``by_year`` maps years to archives; left as None, every ``gridded_hourly_precip_<year>.npz`` next to
+    ``default_path`` is found automatically, so a new period needs a file, not a code change. A year without its own
+    archive falls back to the default one, and ``CityDataBundle.precip_covering`` then refuses it unless it covers
+    the requested hours."""
 
     default_path: Path = field(default_factory=lambda: DEFAULT_PRECIP_PATH)
-    by_year: Dict[int, Path] = field(
-        default_factory=lambda: {
-            2026: ProjectPaths.DATA_DIR / "beijing_sources" / "gridded_hourly_precip_2026.npz",
-        }
-    )
+    by_year: Optional[Dict[int, Path]] = None
+
+    def products(self) -> Dict[int, Path]:
+        """Year -> archive of the year-specific products (existing files only)."""
+        if self.by_year is not None:
+            return {year: Path(path) for year, path in self.by_year.items() if Path(path).is_file()}
+        found: Dict[int, Path] = {}
+        for path in sorted(Path(self.default_path).parent.glob("gridded_hourly_precip_*.npz")):
+            match = YEAR_PRODUCT.fullmatch(path.name)
+            if match:
+                found[int(match.group(1))] = path
+        return found
 
     def load_precip(self, year: Optional[int] = None) -> GriddedPrecip:
-        if year is not None:
-            for min_year in sorted(self.by_year, reverse=True):
-                candidate = self.by_year[min_year]
-                if year >= min_year and candidate.is_file():
-                    return GriddedPrecip(candidate)
-        return GriddedPrecip(self.default_path)
+        path = self.products().get(int(year)) if year is not None else None
+        return GriddedPrecip(path or self.default_path)
 
 
 @dataclass
 class LocalStaticFeatureProvider:
-    """Loads precomputed ``static_<panel>.csv`` overrides when present, else computes from 500 m static rasters."""
+    """Loads a precomputed ``static_<panel>.csv`` override when present, else aggregates the 500 m static caches
+    (``data.static_features``; the caches are built by ``build-grid-features``).
+
+    The one source of ``b_`` features for every consumer (event features, placebo benchmarks, cases), so an event and
+    its placebo windows never see different static features. Units missing from an override, or without any static
+    value (no member cell), raise instead of entering the models as NaN rows."""
 
     grid_root: Path = field(default_factory=lambda: ProjectPaths.OUTPUTS_DIR / "grid")
     mobility: Optional[LocalMobilityProvider] = None
+    _computed: Dict[str, pd.DataFrame] = field(default_factory=dict, init=False, repr=False)
+
+    def _panel_features(self, panel_name: str) -> pd.DataFrame:
+        if panel_name not in self._computed:
+            mob = self.mobility or LocalMobilityProvider(self.grid_root)
+            panel = mob.load_panel(panel_name)
+            base_cells = mob.load_panel("500m").cells
+            self._computed[panel_name] = panel_static_features(
+                base_cells, {panel_name: panel}, self.grid_root / "features", self.grid_root / "expanded_500m"
+            )[panel_name]
+        return self._computed[panel_name]
 
     def load_static_features(self, panel_name: str, unit_ids: Sequence[str]) -> pd.DataFrame:
+        ids = [str(u) for u in unit_ids]
         override = self.grid_root / "features" / f"static_{panel_name}.csv"
         if override.is_file():
-            return pd.read_csv(override, index_col=0, dtype={0: str}).reindex(unit_ids)
-        from urban_resilience.grid.static_features import static_features_for_panels
-
-        mob = self.mobility or LocalMobilityProvider(self.grid_root)
-        panel = mob.load_panel(panel_name)
-        base_cells = mob.load_panel("500m").cells
-        return static_features_for_panels(base_cells, {panel_name: panel})[panel_name].reindex(unit_ids)
+            table = pd.read_csv(override, index_col=0, dtype={0: str})
+            table.index = table.index.astype(str)
+            missing = pd.Index(ids).difference(table.index)
+            if len(missing):
+                raise ValueError(
+                    f"{override} lacks {len(missing)} of the {len(ids)} units of panel {panel_name!r} "
+                    f"(e.g. {list(missing[:3])}): its unit ids do not match the panel"
+                )
+            frame = table.reindex(ids)
+        else:
+            table = self._panel_features(panel_name)
+            frame = table.set_axis(table.index.astype(str)).reindex(ids)
+        empty = frame.index[frame.isna().all(axis=1)]
+        if len(empty):
+            raise ValueError(
+                f"{len(empty)} units of panel {panel_name!r} have no static feature at all (e.g. {list(empty[:3])}): "
+                "unit ids that are not in the panel, or units without member cells"
+            )
+        return frame
 
 
 @dataclass
@@ -121,9 +161,7 @@ class LocalEventRegistryProvider:
     )
 
     def load_events(self, eligible_only: bool = True) -> List[EventSpec]:
-        from urban_resilience.grid.targets import load_grid_events
-
-        return load_grid_events(self.registry_path, eligible_only=eligible_only)
+        return registry.load_grid_events(self.registry_path, eligible_only=eligible_only)
 
 
 @dataclass
@@ -134,11 +172,9 @@ class LocalTextEvidenceProvider:
     impacts_path: Optional[Path] = None
 
     def load_text_evidence(self):
-        from urban_resilience.grid.text_evidence import IMPACTS_PATH, WARNINGS_PATH, TextEvidence
-
-        return TextEvidence.load(
-            warnings_path=self.warnings_path or WARNINGS_PATH,
-            impacts_path=self.impacts_path or IMPACTS_PATH,
+        return text_evidence.TextEvidence.load(
+            warnings_path=self.warnings_path or text_evidence.WARNINGS_PATH,
+            impacts_path=self.impacts_path or text_evidence.IMPACTS_PATH,
         )
 
 
@@ -153,10 +189,7 @@ def default_beijing_bundle(
     return CityDataBundle(
         name="beijing",
         mobility=mobility,
-        precipitation=LocalPrecipitationProvider(
-            default_path=s_root / "gridded_hourly_precip.npz",
-            by_year={2026: s_root / "gridded_hourly_precip_2026.npz"},
-        ),
+        precipitation=LocalPrecipitationProvider(default_path=s_root / "gridded_hourly_precip.npz"),
         static_features=LocalStaticFeatureProvider(g_root, mobility=mobility),
         calendar=LocalCalendarProvider(s_root / "holiday_calendar.json"),
         events=LocalEventRegistryProvider(s_root / "grid_events.json"),

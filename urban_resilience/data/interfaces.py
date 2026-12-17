@@ -18,8 +18,8 @@ from typing import Any, Dict, List, Optional, Protocol, Sequence, Set, runtime_c
 import numpy as np
 import pandas as pd
 
-from urban_resilience.grid.panel import GridPanel
-from urban_resilience.grid.response import EventSpec
+from urban_resilience.core.events import EventSpec, wet_and_event_dates
+from urban_resilience.core.panel import GridPanel
 
 
 @runtime_checkable
@@ -50,8 +50,11 @@ class PrecipitationSeries(Protocol):
         """Daily summary with columns ``city_mean_mm`` and ``max_point_mm``."""
         ...
 
-    def at_locations(self, lon: np.ndarray, lat: np.ndarray) -> Dict[str, np.ndarray]:
-        """Hourly precipitation (T, N) matched to the given coordinates (dict containing ``precip_mm``)."""
+    def at_locations(
+        self, lon: np.ndarray, lat: np.ndarray, start: Any = None, end: Any = None
+    ) -> Dict[str, np.ndarray]:
+        """Hourly precipitation matched to WGS-84 coordinates: ``precip_mm`` (T, N) and its ``times``, restricted to
+        ``[start, end)`` when given. The only way downstream code reads rainfall at locations."""
         ...
 
 
@@ -135,6 +138,36 @@ def validate_precipitation(precip: PrecipitationSeries) -> None:
         raise ValueError(f"PrecipitationSeries.city_daily() missing columns: {sorted(missing)}")
 
 
+def require_precip_coverage(precip: PrecipitationSeries, start: Any, end: Any) -> None:
+    """Raises unless ``precip`` has every hour of ``[start, end)``.
+
+    Outside its period a product has no rows, and sums over an empty slice are 0, not missing: an event outside the
+    loaded product would silently look dry. Every use that reads an event's own rainfall checks this first.
+    """
+    tz = precip.times.tz
+    lo, hi = pd.Timestamp(start), pd.Timestamp(end)
+    lo = lo.tz_localize(tz) if lo.tzinfo is None else lo.tz_convert(tz)
+    hi = hi.tz_localize(tz) if hi.tzinfo is None else hi.tz_convert(tz)
+    hours = pd.date_range(lo, hi, freq="h", inclusive="left")
+    if len(precip.times) == 0 or not hours.isin(precip.times).all():
+        span = f"{precip.times[0]}..{precip.times[-1]}" if len(precip.times) else "no hours"
+        raise ValueError(
+            f"Precipitation product '{precip.source}' covers {span}, not {lo}..{hi}: "
+            "add the product for this period (e.g. gridded_hourly_precip_<year>.npz)"
+        )
+
+
+def require_calendar_years(calendar: CalendarProvider, dates: Any) -> None:
+    """Raises unless the calendar has holiday periods in every year of ``dates``. Every year has official holidays,
+    so a year without any means the calendar was not extended: its holidays would silently stay in the baselines."""
+    years = sorted({pd.Timestamp(d).year for d in dates})
+    covered = {d.year for d in calendar.holiday_dates()}
+    missing = [y for y in years if y not in covered]
+    if missing:
+        raise ValueError(f"The holiday calendar has no holiday period in {missing}: add that year's holidays and "
+                         "adjusted workdays (holiday_calendar.json)")
+
+
 def validate_static_features(frame: pd.DataFrame, unit_ids: Sequence[str]) -> None:
     """Validates alignment and naming of static built-environment features."""
     if len(frame) != len(unit_ids) or list(frame.index.astype(str)) != [str(u) for u in unit_ids]:
@@ -179,6 +212,31 @@ class CityDataBundle:
             validate_precipitation(precip)
         return precip
 
+    def precip_covering(self, start: Any, end: Any, validate: bool = False) -> PrecipitationSeries:
+        """The precipitation product for ``[start, end)`` (chosen by the year of ``start``); raises if it does not
+        cover every hour, instead of silently reading another period's product."""
+        precip = self.load_precip(year=int(pd.Timestamp(start).year), validate=validate)
+        require_precip_coverage(precip, start, end)
+        return precip
+
+    def blocked_dates(self, events: Sequence[EventSpec]) -> Set[pd.Timestamp]:
+        """Dates kept out of label baselines and placebo windows: the wet days of the product covering each event's
+        shock period (one product per period, so test-period wet days come from the test-period product) plus every
+        event window. Raises if an event's shock period is not covered by a rainfall product, or its year by the
+        holiday calendar."""
+        events = list(events)
+        if self.calendar is not None:  # callers add the calendar exclusions: the calendar must know these years
+            require_calendar_years(self.calendar, [d for spec in events for d in (spec.onset, spec.shock_end)])
+        products: Dict[tuple, PrecipitationSeries] = {}
+        for spec in events:
+            precip = self.precip_covering(spec.onset, spec.shock_end)
+            key = (precip.source, str(precip.times[0]), str(precip.times[-1]))
+            products.setdefault(key, precip)
+        dates: Set[pd.Timestamp] = set()
+        for precip in products.values():
+            dates |= wet_and_event_dates(precip.city_daily(), events)
+        return dates
+
     def load_static(self, panel_name: str, unit_ids: Sequence[str], validate: bool = False) -> pd.DataFrame:
         frame = self.static_features.load_static_features(panel_name, unit_ids)
         if validate:
@@ -205,6 +263,8 @@ __all__ = [
     "PrecipitationSeries",
     "StaticFeatureProvider",
     "TextEvidenceProvider",
+    "require_calendar_years",
+    "require_precip_coverage",
     "validate_mobility_panel",
     "validate_precipitation",
     "validate_static_features",

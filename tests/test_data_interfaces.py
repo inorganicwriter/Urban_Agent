@@ -51,8 +51,14 @@ class _InMemoryPrecip:
         daily = hourly.resample("D").sum(min_count=1)
         return pd.DataFrame({"city_mean_mm": daily.mean(axis=1), "max_point_mm": daily.max(axis=1)})
 
-    def at_locations(self, lon: np.ndarray, lat: np.ndarray) -> Dict[str, np.ndarray]:
-        return {"point_index": np.zeros(len(lon), dtype=int), "precip_mm": np.repeat(self._rain[:, :1], len(lon), 1)}
+    def at_locations(self, lon: np.ndarray, lat: np.ndarray, start=None, end=None) -> Dict[str, np.ndarray]:
+        rows = np.ones(len(self.times), dtype=bool)
+        if start is not None:
+            rows &= self.times >= pd.Timestamp(start)
+        if end is not None:
+            rows &= self.times < pd.Timestamp(end)
+        rain = np.repeat(self._rain[rows][:, :1], len(lon), 1)
+        return {"point_index": np.zeros(len(lon), dtype=int), "precip_mm": rain, "times": self.times[rows]}
 
 
 class _InMemoryMobility:
@@ -176,3 +182,84 @@ def test_custom_in_memory_bundle_plugs_into_downstream_pipeline():
     swapped = replace(bundle, calibration_events=("NEWCITY_20260502_RAIN",))
     assert swapped.calibration_event_ids() == ["NEWCITY_20260502_RAIN"]
     assert swapped.test_event_ids() == []
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# strict data access (2026-12-16): new periods are found, mismatched inputs raise instead of becoming NaN or zeros
+# --------------------------------------------------------------------------------------------------------------------
+
+
+def _write_product(path, start: str, hours: int, source: str) -> None:
+    times = pd.date_range(start, periods=hours, freq="h").strftime("%Y-%m-%dT%H:%M").to_numpy().astype(str)
+    np.savez_compressed(
+        path,
+        times=times,
+        lon=np.array([116.3, 116.5]),
+        lat=np.array([39.9, 40.0]),
+        precip_mm=np.zeros((hours, 2), dtype=np.float32),
+        source=np.asarray(source),
+    )
+
+
+def test_precipitation_products_are_found_by_year(tmp_path):
+    _write_product(tmp_path / "gridded_hourly_precip.npz", "2023-08-25", 48, "default")
+    _write_product(tmp_path / "gridded_hourly_precip_2027.npz", "2027-06-01", 48, "y2027")
+    provider = LocalPrecipitationProvider(default_path=tmp_path / "gridded_hourly_precip.npz")
+    assert provider.products() == {2027: tmp_path / "gridded_hourly_precip_2027.npz"}
+    assert provider.load_precip(2027).source == "y2027"
+    assert provider.load_precip(2026).source == "default" and provider.load_precip().source == "default"
+    bundle = CityDataBundle("t", None, provider, None, None, None, None)
+    assert bundle.precip_covering("2027-06-01 02:00+08:00", "2027-06-01 08:00+08:00").source == "y2027"
+    with pytest.raises(ValueError, match="gridded_hourly_precip_<year>.npz"):
+        bundle.precip_covering("2026-06-01 02:00+08:00", "2026-06-01 08:00+08:00")
+
+
+def test_static_override_must_match_the_panel_units(tmp_path):
+    (tmp_path / "features").mkdir()
+    override = tmp_path / "features" / "static_1000m.csv"
+    provider = LocalStaticFeatureProvider(grid_root=tmp_path)
+    pd.DataFrame({"b_pop_density": [1.0]}, index=pd.Index(["u1"], name="unit_id")).to_csv(override)
+    with pytest.raises(ValueError, match="lacks 1 of the 2 units"):
+        provider.load_static_features("1000m", ["u1", "u2"])
+    pd.DataFrame({"b_pop_density": [1.0, np.nan]}, index=pd.Index(["u2", "u1"], name="unit_id")).to_csv(override)
+    with pytest.raises(ValueError, match="no static feature at all"):
+        provider.load_static_features("1000m", ["u1", "u2"])
+    pd.DataFrame({"b_pop_density": [2.0, 1.0]}, index=pd.Index(["u2", "u1"], name="unit_id")).to_csv(override)
+    assert provider.load_static_features("1000m", ["u1", "u2"])["b_pop_density"].tolist() == [1.0, 2.0]
+    pd.DataFrame({"pop": [2.0, 1.0]}, index=pd.Index(["u2", "u1"], name="unit_id")).to_csv(override)
+    with pytest.raises(ValueError, match="start with 'b_'"):
+        CityDataBundle("t", None, None, provider, None, None, None).load_static("1000m", ["u1", "u2"], validate=True)
+
+
+def test_blocked_dates_require_the_holiday_calendar_of_the_event_year():
+    times = pd.date_range("2027-05-01", periods=72, freq="h", tz="Asia/Shanghai")
+    ev = EventSpec("NEWCITY_20270502_RAIN", pd.Timestamp("2027-05-02 08:00+08:00"), pd.Timestamp("2027-05-02 14:00+08:00"))
+    bundle = CityDataBundle(
+        "t", None, _InMemoryPrecipProvider(_InMemoryPrecip(times)), None, _InMemoryCalendar(), None, None
+    )
+    with pytest.raises(ValueError, match=r"no holiday period in \[2027\]"):
+        bundle.blocked_dates([ev])
+
+
+def test_run_inputs_hash_every_rainfall_product(tmp_path, monkeypatch):
+    from urban_resilience.config import ProjectPaths
+    from urban_resilience.grid.test_run import input_hashes
+
+    (tmp_path / "beijing_sources").mkdir()
+    _write_product(tmp_path / "beijing_sources" / "gridded_hourly_precip_2027.npz", "2027-06-01", 24, "y2027")
+    monkeypatch.setattr(ProjectPaths, "DATA_DIR", tmp_path)
+    hashed = input_hashes([], panel="no_such_panel")
+    assert any(key.endswith("gridded_hourly_precip_2027.npz") for key in hashed)
+
+
+def test_event_rain_features_use_only_the_precipitation_contract():
+    """A rainfall source that implements only ``PrecipitationSeries`` (e.g. gauge stations) plugs into the features."""
+    from urban_resilience.grid.features import event_exposure_features
+
+    panel = _sample_panel()
+    precip = _InMemoryPrecip(panel.timestamps)  # no nearest_index, no lattice arrays: protocol methods only
+    ev = EventSpec("NEWCITY_20260502_RAIN", pd.Timestamp("2026-05-02 00:00+08:00"), pd.Timestamp("2026-05-02 12:00+08:00"))
+    out = event_exposure_features(precip, panel.cells, ev)
+    assert out["e_rain_total_mm"].tolist() == [24.0, 24.0]  # 12 wet hours x 2 mm
+    late = EventSpec("NEWCITY_20260510_RAIN", pd.Timestamp("2026-05-10 00:00+08:00"), pd.Timestamp("2026-05-10 06:00+08:00"))
+    assert event_exposure_features(precip, panel.cells, late)["e_rain_total_mm"].isna().all()  # not covered: unknown

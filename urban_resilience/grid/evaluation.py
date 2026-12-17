@@ -89,8 +89,10 @@ def load_event_data(
     panel: str = "1000m",
     primary_units_only: bool = True,
     min_pre_event_daily: Optional[float] = MIN_PRE_EVENT_DAILY,
+    bundle=None,
 ) -> EventData:
-    """Joins one event's pre-event features and targets, keeping the units the pre-registration includes."""
+    """Joins one event's pre-event features and targets, keeping the units the pre-registration includes. Unit
+    coordinates come from the panel (``bundle``, default the local Beijing bundle)."""
     features = pd.read_csv(
         GRID / "features" / event_id / panel / "features.csv", index_col="unit_id", dtype={"unit_id": str}
     )
@@ -100,23 +102,20 @@ def load_event_data(
     keep = targets["identifiable"].astype(bool)
     if primary_units_only and "unit_scale_m" in targets:
         keep &= targets["unit_scale_m"] == 500
-    if panel == "expanded":
-        cells = pd.read_csv(GRID / "expanded_500m" / "cells.csv", index_col="unit_id", dtype={"unit_id": str})
-    else:
-        cells = None
-        try:
-            from urban_resilience.grid.build import load_panel
+    cells = None
+    try:
+        from urban_resilience.data import default_beijing_bundle
 
-            loaded = load_panel(int(panel[:-1])).cells
-            if len(targets.index.intersection(loaded.index)) > 0 and {"x_km", "y_km"} <= set(loaded.columns):
-                cells = loaded
-        except Exception:
-            cells = None
-        if cells is None:
-            cells = targets[["longitude", "latitude"]].copy()
-            lat0 = float(cells["latitude"].mean())
-            cells["x_km"] = (cells["longitude"] - cells["longitude"].min()) * 111.320 * np.cos(np.radians(lat0))
-            cells["y_km"] = (cells["latitude"] - cells["latitude"].min()) * 110.574
+        loaded = (bundle or default_beijing_bundle(grid_root=GRID)).load_panel(panel).cells
+        if len(targets.index.intersection(loaded.index)) > 0 and {"x_km", "y_km"} <= set(loaded.columns):
+            cells = loaded
+    except FileNotFoundError:  # no panel at hand: coordinates from the target table
+        cells = None
+    if cells is None:
+        cells = targets[["longitude", "latitude"]].copy()
+        lat0 = float(cells["latitude"].mean())
+        cells["x_km"] = (cells["longitude"] - cells["longitude"].min()) * 111.320 * np.cos(np.radians(lat0))
+        cells["y_km"] = (cells["latitude"] - cells["latitude"].min()) * 110.574
     if min_pre_event_daily is not None and "m_log_volume" in features:
         # The expanded panel's whole-period threshold reads post-event days; inclusion here uses only the
         # pre-event mean daily inflow (m_log_volume = log1p of it, computed before the cut-off).
@@ -125,6 +124,12 @@ def load_event_data(
     available = [t for t in CANDIDATE_TARGETS if t in targets]
     frame = features.join(targets.loc[keep, available], how="inner").join(cells[["x_km", "y_km"]])
     frame = frame.dropna(subset=[t for t in TARGETS if t in frame])
+    unplaced = frame.index[~np.isfinite(frame[["x_km", "y_km"]].to_numpy(dtype=float)).all(axis=1)]
+    if len(unplaced):  # NaN coordinates would all fall into one spatial block of the CV and the bootstrap
+        raise ValueError(
+            f"{event_id}/{panel}: {len(unplaced)} units have no coordinates in the panel's cell table "
+            f"(e.g. {list(unplaced[:3])}): the panel and the targets do not describe the same units"
+        )
     return EventData(event_id, frame, list(features.columns))
 
 
@@ -265,13 +270,22 @@ def decide(lo: float, hi: float) -> str:
 
 
 def holm(pvalues: Dict[str, float]) -> Dict[str, float]:
-    """Holm-Bonferroni adjusted p-values."""
-    items = sorted(pvalues.items(), key=lambda kv: kv[1])
-    m, running, out = len(items), 0.0, {}
+    """Holm-Bonferroni adjusted p-values. A NaN p-value (a test without any finite replicate) stays NaN; it still
+    counts among the ``m`` tests, so that it cannot make the others look stronger."""
+    items = sorted(((k, p) for k, p in pvalues.items() if np.isfinite(p)), key=lambda kv: kv[1])
+    m, running, out = len(pvalues), 0.0, {k: float("nan") for k, p in pvalues.items() if not np.isfinite(p)}
     for i, (key, p) in enumerate(items):
         running = max(running, min(1.0, (m - i) * p))
         out[key] = running
     return out
+
+
+def one_sided_p(replicates: np.ndarray) -> float:
+    """Share of finite bootstrap replicates with delta <= 0 (NaN without any). A replicate whose Spearman rho is
+    undefined (NaN) carries no evidence either way, so it is left out instead of being counted as delta > 0."""
+    finite = np.asarray(replicates, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    return float(np.mean(finite <= 0)) if len(finite) else float("nan")
 
 
 @dataclass
@@ -286,6 +300,7 @@ class EvaluationConfig:
     n_boot: int = N_BOOT
     models: Sequence[str] = ("lightgbm", "ridge")
     targets: Sequence[str] = TARGETS
+    bundle: Any = None  # data bundle for unit coordinates (default: the local Beijing bundle)
 
 
 def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dict[str, Any]:
@@ -294,7 +309,8 @@ def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dic
     gates = {e: citywide_shock_gate(e, config.panel) for e in config.eval_events}
     if config.mode == "test":  # events without a detectable citywide shock are reported but not tested
         config.eval_events = [e for e in config.eval_events if gates[e]["passed"]]
-    data = {e: load_event_data(e, config.panel) for e in set(config.train_events) | set(config.eval_events)}
+    events = set(config.train_events) | set(config.eval_events)
+    data = {e: load_event_data(e, config.panel, bundle=config.bundle) for e in events}
     rows: List[Dict[str, Any]] = []
     replicate_store: Dict[tuple, List[np.ndarray]] = {}
     for hypothesis in ("H-A1", "H-A2"):
@@ -336,10 +352,14 @@ def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dic
     tests = {}
     pvalues = {}
     for key, reps in replicate_store.items():
-        mean_delta = np.nanmean(np.vstack(reps), axis=0)  # events equally weighted per replicate
-        lo, hi = np.nanquantile(mean_delta, [0.025, 0.975])
+        stacked = np.vstack(reps)
+        finite_events = np.isfinite(stacked).sum(axis=0)
+        with np.errstate(invalid="ignore"):  # a replicate undefined in every event stays NaN
+            mean_delta = np.nansum(stacked, axis=0) / np.where(finite_events > 0, finite_events, np.nan)
+        finite = np.isfinite(mean_delta)
+        lo, hi = np.quantile(mean_delta[finite], [0.025, 0.975]) if finite.any() else (np.nan, np.nan)
         label = "|".join(key)
-        pvalues[label] = float(np.mean(mean_delta <= 0))
+        pvalues[label] = one_sided_p(mean_delta)
         point = per_event[(per_event.hypothesis == key[0]) & (per_event.model == key[1]) & (per_event.target == key[2])]
         tests[label] = {
             "hypothesis": key[0],
@@ -349,6 +369,7 @@ def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dic
             "mean_delta_rho": float(point["delta_rho"].mean()),
             "ci95": [float(lo), float(hi)],
             "p_one_sided": pvalues[label],
+            "replicates_used": int(finite.sum()),
             "decision": decide(lo, hi),
             "primary": key == PRIMARY,
         }
@@ -373,24 +394,48 @@ def evaluate(config: EvaluationConfig, output_dir: Optional[Path] = None) -> Dic
     return result
 
 
-def calibration_config(
-    panel: str = "1000m", n_boot: int = N_BOOT, event_ids: Optional[Sequence[str]] = None
-) -> EvaluationConfig:
-    """Evaluation over the calibration events, grouping events less than 10 days apart."""
-    from urban_resilience.grid.targets import load_grid_events
-    from urban_resilience.grid.test_run import CALIBRATION_EVENTS
+GROUP_GAP_DAYS = 10  # events at most this many days apart share placebo days, so they share a group
 
-    loaded = load_grid_events()
-    allowed = set(CALIBRATION_EVENTS) if event_ids is None else set(event_ids)
-    events = [e.event_id for e in loaded if e.event_id in allowed]
-    onsets = {e.event_id: e.onset for e in loaded if e.event_id in allowed}
+
+def event_groups(onsets: Dict[str, Any], max_gap_days: int = GROUP_GAP_DAYS) -> Dict[str, str]:
+    """Event -> group id, chaining events in time order: an event at most ``max_gap_days`` after the previous one joins
+    its group. Events this close share most placebo (host) days, so a held-out fold must hold out the whole group."""
     groups, current, last = {}, 0, None
-    for event in sorted(events, key=lambda e: onsets[e]):
-        if last is not None and (onsets[event] - onsets[last]).days > 10:
+    for event in sorted(onsets, key=lambda e: onsets[e]):
+        if last is not None and (onsets[event] - onsets[last]).days > max_gap_days:
             current += 1
         groups[event] = f"group{current}"
         last = event
-    return EvaluationConfig("calibration", panel, events, events, groups, n_boot)
+    return groups
+
+
+def registry_event_groups(
+    event_ids: Optional[Sequence[str]] = None, max_gap_days: int = GROUP_GAP_DAYS, bundle=None
+) -> Dict[str, str]:
+    """``event_groups`` of registered events (all of them, or ``event_ids``), from their onsets in the registry."""
+    from urban_resilience.data import default_beijing_bundle
+
+    wanted = None if event_ids is None else set(event_ids)
+    registered = (bundle or default_beijing_bundle()).events.load_events(eligible_only=False)
+    onsets = {e.event_id: e.onset for e in registered if wanted is None or e.event_id in wanted}
+    if wanted is not None and wanted - set(onsets):
+        raise KeyError(f"Events not in the registry: {sorted(wanted - set(onsets))}")
+    return event_groups(onsets, max_gap_days)
+
+
+def calibration_config(
+    panel: str = "1000m", n_boot: int = N_BOOT, event_ids: Optional[Sequence[str]] = None, bundle=None
+) -> EvaluationConfig:
+    """Evaluation over the calibration events (``bundle.calibration_events``, or ``event_ids``), grouping events at
+    most 10 days apart (``event_groups``)."""
+    from urban_resilience.data import default_beijing_bundle
+
+    data_bundle = bundle or default_beijing_bundle()
+    loaded = data_bundle.events.load_events()
+    allowed = set(data_bundle.calibration_events) if event_ids is None else set(event_ids)
+    events = [e.event_id for e in loaded if e.event_id in allowed]
+    groups = event_groups({e.event_id: e.onset for e in loaded if e.event_id in allowed})
+    return EvaluationConfig("calibration", panel, events, events, groups, n_boot, bundle=bundle)
 
 
 def _feature_context(panel_name: str, bundle=None) -> Dict[str, Any]:
@@ -413,6 +458,25 @@ def _feature_context(panel_name: str, bundle=None) -> Dict[str, Any]:
     }
 
 
+def _context_for_event(ctx: Dict[str, Any], spec, bundle=None) -> Dict[str, Any]:
+    """``ctx`` with the rainfall product (and its wet days) of ``spec``'s own period.
+
+    ``_feature_context`` picks the product by the panel's first year; a panel spanning the calibration and test
+    periods would otherwise give test events the calibration product, whose empty slice reads as a dry event.
+    """
+    from urban_resilience.data import default_beijing_bundle, require_precip_coverage
+    from urban_resilience.grid.events import wet_dates
+
+    try:
+        require_precip_coverage(ctx["precip"], spec.onset, spec.shock_end)
+        return ctx
+    except ValueError:
+        pass
+    data_bundle = bundle or default_beijing_bundle(grid_root=GRID)
+    precip = data_bundle.precip_covering(spec.onset, spec.shock_end)
+    return {**ctx, "precip": precip, "wet": wet_dates(precip.city_daily(), city_mm=2.0, point_mm=10.0)}
+
+
 def placebo_benchmark(
     event_id: str,
     panel_name: str = "1000m",
@@ -421,6 +485,7 @@ def placebo_benchmark(
     context: Optional[Dict[str, Any]] = None,
     window: str = "full",
     standardised: bool = False,
+    bundle=None,
 ) -> Dict[str, Any]:
     """H-A1 delta-rho on placebo windows, to compare with the event's delta-rho.
 
@@ -430,13 +495,15 @@ def placebo_benchmark(
     improve placebo predictions as much as event predictions, the gain reflects ordinary unit structure.
     """
     from urban_resilience.grid.features import build_event_features
-    from urban_resilience.grid.targets import load_grid_events, load_targets, peak_spec, shrunk_standardised_excess
+    from urban_resilience.data import default_beijing_bundle
+    from urban_resilience.grid.targets import load_targets, peak_spec, shrunk_standardised_excess
 
-    ctx = context or _feature_context(panel_name)
-    spec = {e.event_id: e for e in load_grid_events()}[event_id]
+    data_bundle = bundle or default_beijing_bundle(grid_root=GRID)
+    spec = {e.event_id: e for e in data_bundle.events.load_events()}[event_id]
+    ctx = _context_for_event(context or _feature_context(panel_name, data_bundle), spec, data_bundle)
     prefix = "peak_" if window == "peak" else ""
     target = f"{prefix}{'std_excess_' if standardised else 'excess_'}{metric}"
-    event = load_event_data(event_id, panel_name)
+    event = load_event_data(event_id, panel_name, bundle=data_bundle)
     if target not in event.frame:
         return {"event": event_id, "target": target, "status": "target_unavailable"}
     event = subset_for_target(event, target)
@@ -503,7 +570,12 @@ def combined_placebo_test(benchmarks: Sequence[Dict[str, Any]]) -> Dict[str, Any
     """
     from scipy.stats import chi2
 
-    usable = [b for b in benchmarks if len(b["placebo_delta_rho"]) >= 3 and np.isfinite(b["event_delta_rho"])]
+    # benchmarks without placebo results (e.g. status "target_unavailable") carry neither key and are not usable
+    usable = [
+        b
+        for b in benchmarks
+        if len(b.get("placebo_delta_rho", ())) >= 3 and np.isfinite(b.get("event_delta_rho", np.nan))
+    ]
     if not usable:
         return {"decision": "inconclusive", "reason": "no event with >= 3 placebos"}
     p_values = []

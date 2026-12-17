@@ -1,7 +1,7 @@
 {
-  "selection": "weather only: ERA5-Land lattice point daily >= 25 mm or city-mean daily >= 10 mm; shock = first..last hour with city-mean >= 0.3 mm/h; mobility never consulted",
+  "selection": "weather only: gridded model precipitation (see precip_source), lattice point daily >= 25 mm or city-mean daily >= 10 mm; shock = first..last hour with city-mean >= 0.3 mm/h; mobility never consulted",
   "precip_source": "Open-Meteo archive, models=ecmwf_ifs, hourly precipitation, 2023-08-25..2024-07-11",
-  "caveat": "ERA5-Land smooths convective rain; station totals can be several times higher.",
+  "caveat": "Gridded model precipitation (see precip_source) smooths convective rain; station totals can be several times higher.",
   "events": [
     {
       "event_id": "BJGRID_20230908_RAIN",

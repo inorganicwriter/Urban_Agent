@@ -9,6 +9,11 @@ is converted to GCJ-02 before it is assigned to the nearest cell centre within h
   to ~150 m before slope so buildings do not read as cliffs.
 
 Static features are time-invariant snapshots; they carry no event information, so they are not cut-off bound.
+
+Per-cell features (and their caches ``static_cells.csv``, ``osm_cells.csv``, ``euluc_cells.csv``) are computed on the
+full 500 m lattice of the coordinate table (``lattice_cells``): a point goes to the nearest cell centre, so computing
+them on a subset of cells would pull points of missing neighbours into edge cells. Panel units then average their
+member cells.
 """
 
 from __future__ import annotations
@@ -23,7 +28,13 @@ from rasterio.windows import from_bounds
 from scipy.spatial import cKDTree
 
 from urban_resilience.config import ProjectPaths
-from urban_resilience.grid.cells import block_ids
+from urban_resilience.data.static_features import (  # noqa: F401 - membership helpers re-exported for callers
+    aggregate_to_units,
+    block_membership,
+    panel_static_features,
+    read_cell_table,
+    unit_membership,
+)
 from urban_resilience.grid.crs import gcj02_to_wgs84, wgs84_to_gcj02
 from urban_resilience.grid.panel import GridPanel
 
@@ -141,66 +152,58 @@ def cell_static_features(cells: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([population_by_cell(cells), terrain_by_cell(cells)], axis=1)
 
 
-def unit_membership(panel: GridPanel, expanded_dir: Optional[Path] = None) -> pd.DataFrame:
-    """``cell_id -> unit_id`` for any panel: identity, k x k blocks, or the expanded panel's adaptive units."""
-    meta = panel.metadata
-    if str(meta.get("coverage", "")).startswith("expanded"):
-        directory = Path(expanded_dir or ProjectPaths.OUTPUTS_DIR / "grid" / "expanded_500m")
-        return pd.read_csv(directory / "membership.csv", dtype={"cell_id": str, "unit_id": str})[["cell_id", "unit_id"]]
-    if meta.get("block_factor"):
-        raise ValueError("Block panels need their 500 m cell table; use block_membership(cells, factor)")
-    return pd.DataFrame({"cell_id": panel.unit_ids, "unit_id": panel.unit_ids})
+def lattice_cells() -> pd.DataFrame:
+    """Every 500 m cell of the registered coordinate table: the assignment lattice of all per-cell static features."""
+    from urban_resilience.grid.build import load_registry, registry_path
+    from urban_resilience.grid.cells import load_grid_cells
+
+    registry = load_registry()
+    return load_grid_cells(registry_path().parent / registry["files"]["coordinates"]["path"])
 
 
-def block_membership(cells: pd.DataFrame, factor: int) -> pd.DataFrame:
-    return pd.DataFrame({"cell_id": cells.index, "unit_id": block_ids(cells, factor).to_numpy()})
+def _cell_table(path: Path, cells: pd.DataFrame, compute, lattice) -> pd.DataFrame:
+    """A per-cell feature table from its cache (``data.static_features.read_cell_table``, coverage-checked), else
+    computed on the full lattice and cached (atomically)."""
+    from urban_resilience.fileio import atomic_path
 
-
-def aggregate_to_units(cell_features: pd.DataFrame, membership: pd.DataFrame) -> pd.DataFrame:
-    """Densities and terrain means are averaged over member cells (equal-area 500 m cells)."""
-    joined = membership.join(cell_features, on="cell_id")
-    return joined.drop(columns="cell_id").groupby("unit_id").mean()
+    if path.is_file():
+        return read_cell_table(path, cells)
+    table = compute(lattice())
+    table.index = table.index.astype(str)
+    with atomic_path(path) as tmp:
+        table.to_csv(tmp, index_label="cell_id")
+    return table
 
 
 def static_features_for_panels(
-    cells: pd.DataFrame, panels: Dict[str, GridPanel], cache: Optional[Path] = None
+    cells: pd.DataFrame,
+    panels: Dict[str, GridPanel],
+    cache: Optional[Path] = None,
+    lattice: Optional[pd.DataFrame] = None,
 ) -> Dict[str, pd.DataFrame]:
-    """Static ``b_`` features for each named panel (``"500m"``, ``"1000m"``, ``"2000m"``, ``"expanded"``)."""
+    """Builds any missing per-cell cache (on ``lattice``, default ``lattice_cells()``: the full coordinate table),
+    then returns the static ``b_`` features of each named panel (``data.static_features.panel_static_features``).
+
+    ``cells`` are the panels' 500 m member cells (block units average them). ``panels={}`` only builds the caches."""
     cache = Path(cache or ProjectPaths.OUTPUTS_DIR / "grid" / "features" / "static_cells.csv")
-    if cache.is_file():
-        per_cell = pd.read_csv(cache, index_col=0, dtype={0: str})
-        per_cell.index = per_cell.index.astype(str)
-    else:
-        per_cell = cell_static_features(cells)
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        per_cell.to_csv(cache, index_label="cell_id")
-    osm_cache = cache.parent / "osm_cells.csv"
-    if osm_cache.is_file():
-        osm = pd.read_csv(osm_cache, index_col=0, dtype={0: str})
-        osm.index = osm.index.astype(str)
-    else:
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    full: Dict[str, pd.DataFrame] = {}
+
+    def get_lattice() -> pd.DataFrame:
+        if "cells" not in full:
+            full["cells"] = lattice if lattice is not None else lattice_cells()
+        return full["cells"]
+
+    def osm(lat: pd.DataFrame) -> pd.DataFrame:
         from urban_resilience.grid.osm_features import cell_osm_features
 
-        osm = cell_osm_features(cells)
-        osm.to_csv(osm_cache, index_label="cell_id")
-    per_cell = per_cell.join(osm, how="left")
-    euluc_cache = cache.parent / "euluc_cells.csv"
-    if euluc_cache.is_file():
-        euluc = pd.read_csv(euluc_cache, index_col=0, dtype={0: str})
-        euluc.index = euluc.index.astype(str)
-        per_cell = per_cell.join(euluc, how="left")
-    else:
-        from urban_resilience.grid.euluc_features import ARCHIVE, euluc_features
+        return cell_osm_features(lat)
 
-        if ARCHIVE.is_file():  # optional: EULUC must be downloaded separately (see data/beijing_requests)
-            euluc = euluc_features(cells)
-            euluc.to_csv(euluc_cache, index_label="cell_id")
-            per_cell = per_cell.join(euluc, how="left")
-    out = {}
-    for name, panel in panels.items():
-        if name in ("1000m", "2000m"):
-            membership = block_membership(cells, int(name[:-1]) // 500)
-        else:
-            membership = unit_membership(panel)
-        out[name] = aggregate_to_units(per_cell, membership).reindex(panel.unit_ids)
-    return out
+    _cell_table(cache, cells, cell_static_features, get_lattice)
+    _cell_table(cache.parent / "osm_cells.csv", cells, osm, get_lattice)
+    from urban_resilience.grid.euluc_features import ARCHIVE, euluc_features
+
+    euluc_cache = cache.parent / "euluc_cells.csv"
+    if euluc_cache.is_file() or ARCHIVE.is_file():  # optional: EULUC is downloaded separately (data/beijing_requests)
+        _cell_table(euluc_cache, cells, euluc_features, get_lattice)
+    return panel_static_features(cells, panels, cache.parent)

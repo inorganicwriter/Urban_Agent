@@ -31,7 +31,7 @@ def _case(unit_id="u1", **overrides):
         base_pred=2.0,
         pred_a=0.5,
         neighbour_pred=0.2,
-        residual_sd=1.0,
+        pred_sd=1.0,
         features={
             "m_valid_days": 40.0,
             "h_rain_days": 3.0,

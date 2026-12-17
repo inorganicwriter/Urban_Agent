@@ -47,7 +47,7 @@ def unit_case_to_context(case, event_id: str = "") -> AgentContext:
             "base_pred": case.base_pred,
             "pred_a": case.pred_a,
             "neighbour_pred": case.neighbour_pred,
-            "residual_sd": case.residual_sd,
+            "pred_sd": case.pred_sd,
             **dict(case.features),
         },
         event_context=dict(case.event_context),

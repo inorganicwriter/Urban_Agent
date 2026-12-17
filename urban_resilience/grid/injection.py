@@ -44,6 +44,7 @@ from urban_resilience.grid.mechanism_agent import (
     load_batch_records,
     run_policy_batch,
     sample_areas,
+    scored_records,
     tool_features,
 )
 from urban_resilience.grid.panel import GridPanel
@@ -117,13 +118,11 @@ def host_windows(panel: GridPanel, spec: EventSpec, exclude_dates, max_weeks: in
 def load_hosts(event_id: str, scale_m: int = 2000, bundle=None) -> HostWindows:
     """Host windows with the exclusions of ``targets.build_event_targets`` (wet days, events, holidays)."""
     from urban_resilience.data import default_beijing_bundle
-    from urban_resilience.grid.events import wet_and_event_dates
 
     data_bundle = bundle or default_beijing_bundle()
     all_events = data_bundle.events.load_events(eligible_only=False)
     spec = next(e for e in all_events if e.event_id == event_id)
-    gp = data_bundle.load_precip(year=int(spec.onset.year))
-    blocked = wet_and_event_dates(gp.city_daily(), all_events)
+    blocked = data_bundle.blocked_dates(all_events)  # as targets.run_phase2: each period's own rainfall product
     exclude = set(pd.Timestamp(d) for d in blocked) | set(data_bundle.calendar.calendar_exclusions(holiday_pad_days=1))
     own = {pd.Timestamp(d) for d in spec.window(spec.onset.tz).date}
     return host_windows(data_bundle.load_panel(f"{scale_m}m"), spec, (exclude - own) | own)
@@ -475,7 +474,7 @@ def run_semi_synthetic(
     diagnoses = {}
     for name in policies:
         records = pd.DataFrame(list(load_batch_records(out_dir / f"{name}.jsonl").values()))
-        diagnoses[name] = records[records["error"].isna()] if len(records) else records
+        diagnoses[name] = scored_records(records)  # a case without an answer counts as a failure
     report: Dict[str, Any] = {
         "seed": seed,
         "scale_m": scale_m,
@@ -499,18 +498,35 @@ def run_semi_synthetic(
     return report
 
 
-def learned_cross_validation(out_dir: Path, by: str = "host_event") -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Leave-one-host-event-out predictions of ``LearnedMechanismPolicy`` from a run's saved tool features."""
+def host_groups(host_events: Sequence[str], bundle=None) -> Dict[str, str]:
+    """Host event -> cross-validation fold: host events at most 10 days apart share most of their placebo (host)
+    days, so they are held out together (``evaluation.event_groups``, the rule of H-A)."""
+    from urban_resilience.grid.evaluation import registry_event_groups
+
+    return registry_event_groups(sorted(set(host_events)), bundle=bundle)
+
+
+def learned_cross_validation(
+    out_dir: Path, groups: Optional[Dict[str, str]] = None
+) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """Leave-one-host-group-out predictions of ``LearnedMechanismPolicy`` from a run's saved tool features.
+
+    ``groups`` maps each host event to its fold (default ``host_groups``: events at most 10 days apart together), so
+    no host day is in both the training and the held-out pseudo-events."""
     from urban_resilience.grid.mechanism_agent import LearnedMechanismPolicy
 
     out_dir = Path(out_dir)
     truth = pd.read_csv(out_dir / "truth.csv", dtype={"area_id": str})
     feats = pd.read_csv(out_dir / "tool_features.csv.gz", dtype={"area_id": str})
-    data = feats.merge(truth[["event_id", "area_id", "truth", by]], on=["event_id", "area_id"])
+    data = feats.merge(truth[["event_id", "area_id", "truth", "host_event"]], on=["event_id", "area_id"])
+    groups = groups or host_groups(data["host_event"].unique())
+    data["fold"] = data["host_event"].map(groups)
+    if data["fold"].isna().any():
+        raise KeyError(f"No fold for host events {sorted(data.loc[data['fold'].isna(), 'host_event'].unique())}")
     columns = [c for c in feats.columns if c not in ("event_id", "area_id")]
     predictions = []
-    for held in sorted(data[by].unique()):
-        train, test = data[data[by] != held], data[data[by] == held]
+    for held in sorted(data["fold"].unique()):
+        train, test = data[data["fold"] != held], data[data["fold"] == held]
         policy = LearnedMechanismPolicy.fit(train[columns], train["truth"])
         predictions.append(test[["event_id", "area_id"]].assign(mechanism=policy.predict(test[columns])))
     diagnoses = pd.concat(predictions, ignore_index=True)
@@ -553,6 +569,7 @@ def run_llm_semi_synthetic(
     variants: Optional[Dict[str, Dict[str, Any]]] = None,
     text=None,
     single_shot: bool = False,
+    bundle=None,
 ) -> Dict[str, Any]:
     """E3 (and E4) with the LLM agent on a stratified sample (host event x truth), against the non-LLM policies.
 
@@ -561,8 +578,9 @@ def run_llm_semi_synthetic(
     reported under ``exploratory``; it does not enter the pre-registered comparisons.
 
     The main agent (``MAIN_AGENT``) gets every mechanism tool plus ``learned_estimate``. With ``leave_host_out``
-    (calibration) the classifier behind that tool -- and the ``learned_classifier`` comparator -- is trained on the
-    other host events' pseudo-events only; for test events it is trained on all calibration pseudo-events.
+    (calibration) the classifier behind that tool -- and the ``learned_classifier`` comparator -- is trained only on
+    the pseudo-events of host events outside the held-out event's group (``host_groups``: events at most 10 days apart
+    share host days); for test events it is trained on all calibration pseudo-events.
     ``variants`` adds E4 ablations of the main agent (``E4_VARIANTS``): ``learned`` (bool), ``drop_tools``,
     ``conflict_step``; a variant with ``needs_text`` is skipped when ``text`` is not connected. ``text`` attaches, per
     area, the warnings issued before the real host event's onset (never impact records: pseudo-events' activity changes
@@ -578,8 +596,9 @@ def run_llm_semi_synthetic(
         stratified_sample,
         summarise_batch,
     )
-    from urban_resilience.grid.targets import load_grid_events
+    from urban_resilience.data import default_beijing_bundle
 
+    data_bundle = bundle or default_beijing_bundle()
     out_dir, calibration_dir = Path(out_dir), Path(calibration_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     connected = text is not None and text.connected
@@ -592,10 +611,11 @@ def run_llm_semi_synthetic(
     cal_feats = pd.read_csv(calibration_dir / "tool_features.csv.gz", dtype={"area_id": str})
     cal = cal_feats.merge(cal_truth[["event_id", "area_id", "truth", "host_event"]], on=["event_id", "area_id"])
     columns = [c for c in cal_feats.columns if c not in ("event_id", "area_id")]
-    specs = {e.event_id: e for e in load_grid_events(eligible_only=False)}
+    specs = {e.event_id: e for e in data_bundle.events.load_events(eligible_only=False)}
+    folds = host_groups([*cal["host_event"].unique(), *event_ids], data_bundle) if leave_host_out else {}
     truths, samples = [], []
     for event_id in event_ids:
-        hosts = load_hosts(event_id, scale_m)
+        hosts = load_hosts(event_id, scale_m, data_bundle)
         text_context = None
         if connected:
             spec = specs[event_id]
@@ -610,7 +630,7 @@ def run_llm_semi_synthetic(
         sample = stratified_sample(scored, per_stratum=per_stratum, seed=seed, by=("host_event", "truth"))
         truths.append(truth)
         samples.append(sample)
-        train = cal[cal["host_event"] != event_id] if leave_host_out else cal
+        train = cal[cal["host_event"].map(folds) != folds[event_id]] if leave_host_out else cal
         learned = LearnedMechanismPolicy.fit(train[columns], train["truth"])
         policies: Dict[str, Callable[[], Any]] = {
             "fixed_order": FixedMechanismPolicy,
@@ -662,7 +682,7 @@ def run_llm_semi_synthetic(
         records = pd.DataFrame(list(load_batch_records(out_dir / f"{name}.jsonl").values()))
         records = records.merge(sample[["event_id", "area_id"]], on=["event_id", "area_id"])
         report["runs"][name] = summarise_batch(records)
-        diagnoses[name] = records[records["error"].isna()]
+        diagnoses[name] = scored_records(records)  # a case without an answer counts as a failure (unidentifiable)
         report["policies"][name] = score(diagnoses[name], scored_truth)
     llm = diagnoses[MAIN_AGENT]
     report["primary_llm_vs_learned"] = paired_bootstrap(llm, diagnoses["learned_classifier"], scored_truth, n_boot)

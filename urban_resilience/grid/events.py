@@ -11,11 +11,11 @@ Events are chosen from precipitation alone (never from mobility outcomes):
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional
 
 import pandas as pd
 
-from urban_resilience.grid.response import EventSpec
+from urban_resilience.core.events import EventSpec, spec_from_dict, spec_to_dict, wet_and_event_dates, wet_dates
 
 DEFAULT_RULE = {"point_daily_mm": 25.0, "city_daily_mm": 10.0, "hourly_mm": 0.3, "min_shock_hours": 3}
 
@@ -23,12 +23,6 @@ DEFAULT_RULE = {"point_daily_mm": 25.0, "city_daily_mm": 10.0, "hourly_mm": 0.3,
 def _local(value, tz) -> pd.Timestamp:
     value = pd.Timestamp(value)
     return value.tz_localize(tz) if value.tzinfo is None else value.tz_convert(tz)
-
-
-def wet_dates(city_daily: pd.DataFrame, city_mm: float = 5.0, point_mm: float = 10.0) -> Set[pd.Timestamp]:
-    """Days wet enough to keep out of label baselines and placebo windows."""
-    mask = (city_daily["city_mean_mm"] >= city_mm) | (city_daily["max_point_mm"] >= point_mm)
-    return set(pd.DatetimeIndex(city_daily.index[mask]).tz_localize(None).normalize())
 
 
 def screen_rain_events(
@@ -77,9 +71,52 @@ def screen_rain_events(
             "peak_city_hourly_mm": round(float(span.max()), 2),
             "rule": rule,
         }
-        event_id = f"BJGRID_{onset:%Y%m%d}_RAIN"
-        events.append(EventSpec(event_id, onset, shock_end, "rainstorm", horizon_hours=horizon_hours, notes=stats))
-    return events
+        events.append(EventSpec("", onset, shock_end, "rainstorm", horizon_hours=horizon_hours, notes=stats))
+    return _name_events(_merge_overlapping(events))
+
+
+def _merge_overlapping(events: List[EventSpec]) -> List[EventSpec]:
+    """One event per storm. Continuous light rain on a day below the wet-day rule can link two wet-day groups; each
+    group's shock period then extends across it and both describe the same storm. Overlapping shock periods are merged
+    into one event (the union), with the groups' daily statistics kept side by side."""
+    merged: List[EventSpec] = []
+    for spec in sorted(events, key=lambda e: (e.onset, e.shock_end)):
+        if merged and spec.onset < merged[-1].shock_end:
+            last = merged.pop()
+            notes = dict(last.notes)
+            for key in ("city_daily_mm", "max_point_daily_mm"):
+                notes[key] = list(last.notes.get(key, [])) + list(spec.notes.get(key, []))
+            notes["peak_city_hourly_mm"] = max(
+                last.notes.get("peak_city_hourly_mm", 0), spec.notes.get("peak_city_hourly_mm", 0)
+            )
+            notes["merged_groups"] = int(last.notes.get("merged_groups", 1)) + 1
+            spec = EventSpec(
+                "",
+                last.onset,
+                max(last.shock_end, spec.shock_end),
+                last.hazard_type,
+                last.pre_hours,
+                last.horizon_hours,
+                notes,
+            )
+        merged.append(spec)
+    return merged
+
+
+def _name_events(events: List[EventSpec]) -> List[EventSpec]:
+    """``BJGRID_<onset date>_RAIN``; a second distinct event with the same onset date gets ``_2`` (and so on), so an
+    id never stands for two events."""
+    named, seen = [], {}
+    for spec in events:
+        base = f"BJGRID_{spec.onset:%Y%m%d}_RAIN"
+        seen[base] = seen.get(base, 0) + 1
+        event_id = base if seen[base] == 1 else f"{base}_{seen[base]}"
+        named.append(
+            EventSpec(
+                event_id, spec.onset, spec.shock_end, spec.hazard_type, spec.pre_hours, spec.horizon_hours, spec.notes
+            )
+        )
+    return named
 
 
 def eligibility_flags(
@@ -129,40 +166,6 @@ def eligibility_flags(
         and clean_weeks >= min_clean_weeks
     )
     return flags
-
-
-def spec_to_dict(spec: EventSpec) -> Dict[str, Any]:
-    return {
-        "event_id": spec.event_id,
-        "hazard_type": spec.hazard_type,
-        "onset": spec.onset.isoformat(),
-        "shock_end": spec.shock_end.isoformat(),
-        "shock_hours": spec.shock_hours,
-        "pre_hours": spec.pre_hours,
-        "horizon_hours": spec.horizon_hours,
-        "notes": spec.notes,
-    }
-
-
-def spec_from_dict(record: Dict[str, Any]) -> EventSpec:
-    return EventSpec(
-        record["event_id"],
-        pd.Timestamp(record["onset"]),
-        pd.Timestamp(record["shock_end"]),
-        record.get("hazard_type", "rainstorm"),
-        int(record.get("pre_hours", 24)),
-        int(record.get("horizon_hours", 48)),
-        dict(record.get("notes", {})),
-    )
-
-
-def wet_and_event_dates(city_daily: pd.DataFrame, events: Iterable[EventSpec]) -> Set[pd.Timestamp]:
-    """Dates to keep out of every label baseline: wet days plus all event windows."""
-    dates = wet_dates(city_daily)
-    for spec in events:
-        for day in spec.window(spec.onset.tz).date:
-            dates.add(pd.Timestamp(day))
-    return dates
 
 
 __all__ = [

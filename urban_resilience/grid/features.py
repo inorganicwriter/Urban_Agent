@@ -232,16 +232,22 @@ def perturbation_response_features(
 
 
 def event_exposure_features(precip, cells: pd.DataFrame, spec: EventSpec) -> pd.DataFrame:
-    """``e_`` features from the gridded precipitation at each unit (nearest point, WGS-84 coordinates)."""
+    """``e_`` features from the precipitation at each unit (``PrecipitationSeries.at_locations``, WGS-84 coordinates).
+
+    Rain features are NaN when the product does not cover every shock hour: a sum over missing hours is not 0 mm.
+    """
     from urban_resilience.grid.crs import gcj02_to_wgs84
 
     lon, lat = gcj02_to_wgs84(cells["longitude"].to_numpy(), cells["latitude"].to_numpy())
-    idx = precip.nearest_index(lon, lat)
-    mask = (precip.times >= spec.onset) & (precip.times < spec.shock_end)
-    rain = precip.precip[mask][:, idx]
+    # summed in the product's own dtype (float32 for the gridded archive), as the registered features were
+    rain = np.asarray(precip.at_locations(lon, lat, spec.onset, spec.shock_end)["precip_mm"])
     out = pd.DataFrame(index=cells.index)
-    out["e_rain_total_mm"] = rain.sum(axis=0)
-    out["e_rain_max_hourly_mm"] = rain.max(axis=0) if len(rain) else np.nan
+    if rain.shape[0] < spec.shock_hours or not len(cells):
+        out["e_rain_total_mm"] = np.nan
+        out["e_rain_max_hourly_mm"] = np.nan
+    else:
+        out["e_rain_total_mm"] = rain.sum(axis=0)
+        out["e_rain_max_hourly_mm"] = rain.max(axis=0)
     out["e_shock_hours"] = spec.shock_hours
     midpoint = spec.onset + (spec.shock_end - spec.onset) / 2
     out["e_weekend"] = float(midpoint.dayofweek >= 5)
@@ -281,29 +287,32 @@ def run_phase3(panel_names: Iterable[str] = ("500m", "1000m", "2000m", "expanded
     from pathlib import Path
 
     from urban_resilience.config import ProjectPaths
-    from urban_resilience.data.gridded_precip import GriddedPrecip
-    from urban_resilience.grid.baseline import load_adjusted_workdays, load_holiday_dates
-    from urban_resilience.grid.build import load_panel
+    from urban_resilience.data import default_beijing_bundle
     from urban_resilience.grid.events import wet_dates
     from urban_resilience.grid.static_features import static_features_for_panels
-    from urban_resilience.grid.targets import HOLIDAYS, load_grid_events
 
     root = ProjectPaths.OUTPUTS_DIR / "grid"
+    bundle = default_beijing_bundle(grid_root=root)
     panels: dict = {}
     for name in panel_names:
-        if name == "expanded":
-            if (root / "expanded_500m" / "meta.json").is_file():
-                panels[name] = GridPanel.load(root / "expanded_500m")
-        else:
-            panels[name] = load_panel(int(name[:-1]))
-    base_cells = load_panel(500).cells
-    static = static_features_for_panels(base_cells, panels)
-    precip = GriddedPrecip()
-    wet = wet_dates(precip.city_daily(), city_mm=2.0, point_mm=10.0)
-    holidays = load_holiday_dates(HOLIDAYS)
-    adjusted = load_adjusted_workdays(HOLIDAYS)
+        if name == "expanded" and not (root / "expanded_500m" / "meta.json").is_file():
+            continue  # optional panel
+        panels[name] = bundle.load_panel(name)
+    # build any missing per-cell static cache (full 500 m lattice), then read static features from the bundle's
+    # provider, the same source as the placebo benchmark (evaluation._feature_context)
+    static_features_for_panels(bundle.load_panel("500m").cells, {})
+    static = {name: bundle.load_static(name, panel.unit_ids, validate=True) for name, panel in panels.items()}
+    wet_by_product: dict = {}
+    holidays = bundle.calendar.holiday_dates()
+    adjusted = bundle.calendar.adjusted_workdays()
     report = {}
-    for spec in load_grid_events():
+    for spec in bundle.events.load_events():
+        # the rainfall product of the event's own period (raises when it is missing, instead of reading zeros)
+        precip = bundle.precip_covering(spec.onset, spec.shock_end)
+        key = (precip.source, str(precip.times[0]), str(precip.times[-1]))
+        if key not in wet_by_product:
+            wet_by_product[key] = wet_dates(precip.city_daily(), city_mm=2.0, point_mm=10.0)
+        wet = wet_by_product[key]
         own = {pd.Timestamp(d) for d in spec.window(spec.onset.tz).date}
         for name, panel in panels.items():
             table = build_event_features(

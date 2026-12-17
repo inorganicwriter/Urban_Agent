@@ -21,7 +21,7 @@ Metrics (computed for both curves):
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional
 
 import warnings
@@ -29,43 +29,11 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from urban_resilience.core.events import EventSpec
 from urban_resilience.grid.baseline import HourOfWeekBaseline, counterfactual_baseline
 from urban_resilience.grid.panel import GridPanel
 
 SMOOTH_HOURS = 3
-
-
-@dataclass(frozen=True)
-class EventSpec:
-    """An event (or placebo) window: onset, end of the shock, hours before and recovery horizon after."""
-
-    event_id: str
-    onset: pd.Timestamp
-    shock_end: pd.Timestamp
-    hazard_type: str = "rainstorm"
-    pre_hours: int = 24
-    horizon_hours: int = 48  # after shock_end
-    notes: Dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
-
-    @property
-    def shock_hours(self) -> int:
-        return int((self.shock_end - self.onset) / pd.Timedelta(hours=1))
-
-    def window(self, tz) -> pd.DatetimeIndex:
-        start = _local(self.onset, tz) - pd.Timedelta(hours=self.pre_hours)
-        hours = self.pre_hours + self.shock_hours + self.horizon_hours
-        return pd.date_range(start, periods=hours, freq="h")
-
-    def shifted(self, delta: pd.Timedelta, suffix: str) -> "EventSpec":
-        return EventSpec(
-            f"{self.event_id}{suffix}",
-            self.onset + delta,
-            self.shock_end + delta,
-            self.hazard_type,
-            self.pre_hours,
-            self.horizon_hours,
-            {"placebo_of": self.event_id},
-        )
 
 
 @dataclass
@@ -565,7 +533,10 @@ def placebo_test(
             with np.errstate(all="ignore"):
                 columns[f"{m}_z"] = (value - mean) / np.where(sd > 0, sd, np.nan)
             exceed = np.sum(stack >= value[None, :], axis=0)
-            columns[f"{m}_p"] = (1 + exceed) / (1 + np.isfinite(stack).sum(axis=0))
+            # a unit without an event value has no p (not the smallest attainable one, as no placebo can exceed NaN)
+            columns[f"{m}_p"] = np.where(
+                np.isfinite(value), (1 + exceed) / (1 + np.isfinite(stack).sum(axis=0)), np.nan
+            )
             columns[f"{m}_null_mean"] = mean
         summary["status"] = "ok"
         # Per-unit noise of the smoothed deficit on ordinary days, pooled over placebo hours after onset.

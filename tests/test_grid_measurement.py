@@ -11,6 +11,8 @@ from urban_resilience.grid.measurement import (
     curve_summary,
     curve_test,
     measure_event,
+    level_panel,
+    measurement_inputs,
     run_measurement,
     share_test,
     survival_by_level,
@@ -107,9 +109,13 @@ def test_run_measurement_resumes_and_tabulates(tmp_path):
     assert (tmp_path / "E" / "1x.json").is_file() and "curve_series" not in report["E"]["1x"]
     table = survival_by_level(report)
     assert {"level", "metric", "events", "identifiable"} <= set(table.columns)
-    (tmp_path / "E" / "2x.json").write_text(json.dumps({"status": "reused"}), encoding="utf-8")
+    inputs = measurement_inputs(level_panel(_panel(), "2x"), spec, set())
+    (tmp_path / "E" / "2x.json").write_text(json.dumps({"status": "reused", "inputs": inputs}), encoding="utf-8")
     again = run_measurement(["E"], tmp_path, panel=_panel(), levels=("1x", "2x"), exclude=set(), specs={"E": spec})
-    assert again["E"]["2x"] == {"status": "reused"}
+    assert again["E"]["2x"] == {"status": "reused"}  # same inputs: reused
+    (tmp_path / "E" / "2x.json").write_text(json.dumps({"status": "stale", "inputs": "other"}), encoding="utf-8")
+    fresh = run_measurement(["E"], tmp_path, panel=_panel(), levels=("1x", "2x"), exclude=set(), specs={"E": spec})
+    assert fresh["E"]["2x"]["status"] == "ok"  # computed from other inputs: recomputed
 
 
 def test_survival_table_marks_missing_inputs_pending(tmp_path):
@@ -148,11 +154,21 @@ def test_survival_table_reads_run_outputs(tmp_path):
         }
     }
     (run / "hard_cases" / "report.json").write_text(json.dumps(hard), encoding="utf-8")
+    manifest = {"status": "finished", "unresolved_errors": {}}
+    (run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     rows = {r["id"]: r for r in build_survival_table(run, None, diagnostics=None)}
     assert rows["C1"]["verdict"] == "survives" and "4.70" in rows["C1"]["calibrated_evidence"]
     assert rows["C2"]["verdict"] == "survives"  # 1 of 2 events
     assert rows["C3"]["verdict"] == "does not survive"
     assert rows["C8"]["verdict"] == "inconclusive" and rows["C9"]["verdict"] == "inconclusive"
+
+    # a run held open by LLM cases without an answer: its reports exist, but the verdicts are provisional
+    manifest = {"status": "started", "unresolved_errors": {"e3/llm_agent_learned_estimate.jsonl": 3}}
+    (run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    rows = {r["id"]: r for r in build_survival_table(run, None, diagnostics=None)}
+    assert rows["C8"]["verdict"] == "provisional (started): inconclusive"
+    assert "3 LLM cases without an answer" in rows["C8"]["calibrated_evidence"]
+    assert rows["C1"]["verdict"] == "survives"  # E1 is computed before any LLM step
 
 
 def test_curve_test_does_not_flag_an_ordinary_day():
@@ -201,6 +217,7 @@ def test_survival_table_summarises_c7_external_check(tmp_path):
         },
     }
     (run / "external_check.json").write_text(json.dumps(ext), encoding="utf-8")
+    (run / "manifest.json").write_text(json.dumps({"status": "finished"}), encoding="utf-8")
     rows = {r["id"]: r for r in build_survival_table(run, None, diagnostics=None)}
     c7 = rows["C7"]
     assert "fixed_order: 2/2 events p<0.05 (RR 2.39..2.91)" in c7["calibrated_evidence"]

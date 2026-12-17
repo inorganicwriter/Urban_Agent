@@ -41,14 +41,25 @@ def update_status(item: str, status: str, detail: Any = None) -> None:
 
 
 def download(url: str, target: Path, timeout: int = 240, minimum_size: int = 1) -> None:
+    """Downloads ``url`` to ``target`` atomically: the bytes go to a temporary file that replaces ``target`` only when
+    complete (and as long as the server's Content-Length, when sent), so an interrupted download is never mistaken for
+    a finished one."""
+    from urban_resilience.fileio import atomic_path
+
     if target.exists() and target.stat().st_size >= minimum_size:
         print(f"Using existing {target}")
         return
-    target.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as response, target.open("wb") as stream:
-        while chunk := response.read(8 * 1024 * 1024):
-            stream.write(chunk)
+    with atomic_path(target) as tmp:
+        with urllib.request.urlopen(request, timeout=timeout) as response, tmp.open("wb") as stream:
+            expected = response.headers.get("Content-Length")
+            while chunk := response.read(8 * 1024 * 1024):
+                stream.write(chunk)
+        size = tmp.stat().st_size
+        if expected is not None and expected.isdigit() and size != int(expected):
+            raise OSError(f"Incomplete download of {url}: {size} of {expected} bytes")
+        if size < minimum_size:
+            raise OSError(f"Download of {url} is too small: {size} bytes (expected at least {minimum_size})")
     print(f"Downloaded {target} ({target.stat().st_size} bytes)")
 
 
@@ -129,6 +140,11 @@ def main() -> None:
     parser.add_argument(
         "--no-exploratory", action="store_true", help="run-test: skip the exploratory arms of addendum 12"
     )
+    parser.add_argument(
+        "--accept-errors",
+        action="store_true",
+        help="run-test: close the run although some LLM cases still failed after retries (counted as LLM failures)",
+    )
     parser.add_argument("--run-dir", default=None, help="survival-table: test-run or rehearsal output directory")
     parser.add_argument("--measurement", default=None, help="survival-table: measurement output directory")
     args = parser.parse_args()
@@ -168,13 +184,12 @@ def main() -> None:
     if args.command == "evaluate-mechanisms":
         # E3 semi-synthetic test with the LLM agent; needs URBAN_LLM_API_KEY (and URBAN_LLM_BASE_URL/MODEL) set
         from urban_resilience.config import ProjectPaths
+        from urban_resilience.data import default_beijing_bundle
         from urban_resilience.grid.injection import run_llm_semi_synthetic
-        from urban_resilience.grid.targets import load_grid_events
-        from urban_resilience.grid.test_run import CALIBRATION_EVENTS
         from urban_resilience.llm.client import EnvironmentConfiguredLLMClient
 
         root = ProjectPaths.OUTPUTS_DIR / "grid" / "evaluation" / "calibration"
-        calib_ids = [e.event_id for e in load_grid_events() if e.event_id in CALIBRATION_EVENTS]
+        calib_ids = default_beijing_bundle().calibration_event_ids()
         report = run_llm_semi_synthetic(
             calib_ids,
             lambda: EnvironmentConfiguredLLMClient(default_model="deepseek-chat"),
@@ -210,6 +225,7 @@ def main() -> None:
             memory_areas=args.areas,
             model_label=label,
             exploratory=not args.no_exploratory,
+            accept_errors=args.accept_errors,
         )
         if result.get("status") == "not_started":
             print("Test events:", ", ".join(result["events"]))

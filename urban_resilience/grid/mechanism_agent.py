@@ -222,9 +222,11 @@ class Diagnosis:
     rejected: bool = False
     evidence: List[Dict[str, Any]] = field(default_factory=list)
     problems: List[str] = field(default_factory=list)
-    rejection: Optional[str] = None  # no_valid_final | unknown_mechanism | citation_mismatch | missing_evidence
+    # no_valid_final | unparseable_reply | unknown_mechanism | citation_mismatch | missing_evidence | unresolved_error
+    rejection: Optional[str] = None
     calls: List[Dict[str, Any]] = field(default_factory=list)
     transcript: Optional[List[Dict[str, str]]] = None
+    subagents: List[Dict[str, Any]] = field(default_factory=list)  # transcripts of delegated subagent sessions
 
 
 # thresholds of the fixed rule tree (documented, not tuned on outcomes)
@@ -541,64 +543,13 @@ class LLMMechanismPolicy:
             rejection=res.rejection_reason,
             calls=[{"call_id": r.call_id, "tool": r.tool_name, "output": _jsonable(r.output)} for r in res.tool_records],
             transcript=[{"role": m.role, "content": m.content} for m in res.conversation.messages],
+            subagents=res.subagent_transcripts(),
         )
-
-
-def finalise_reply(case: AreaCase, ledger: EvidenceLedger, reply: Dict[str, Any]) -> Diagnosis:
-    """Checks a final LLM answer against the ledger: unknown mechanisms, citations that do not match a recorded tool
-    output, and conclusions without evidence are rejected (recorded as ``unidentifiable``)."""
-    tools = [c["tool"] for c in ledger.calls.values()]
-    mechanism, evidence = reply.get("mechanism"), reply.get("evidence", [])
-    problems = ledger.verify(evidence)
-    needs_evidence = mechanism not in ("unidentifiable",)
-    cited = list(evidence) if isinstance(evidence, list) else []
-    if mechanism not in MECHANISMS:
-        rejection: Optional[str] = "unknown_mechanism"
-    elif problems:
-        rejection = "citation_mismatch"
-    elif needs_evidence and not evidence:
-        rejection = "missing_evidence"
-    else:
-        rejection = None
-    if rejection:
-        return Diagnosis(
-            case.area_id,
-            "unidentifiable",
-            "low",
-            tools,
-            f"rejected: {problems or 'missing evidence or unknown mechanism'}",
-            True,
-            evidence=cited,
-            problems=problems,
-            rejection=rejection,
-        )
-    confidence = reply.get("confidence") if reply.get("confidence") in ("high", "medium", "low") else "low"
-    return Diagnosis(case.area_id, mechanism, confidence, tools, reply.get("rationale", ""), evidence=cited)
-
-
-def no_valid_final(case: AreaCase, ledger: EvidenceLedger) -> Diagnosis:
-    """The answer recorded when the LLM gives no valid final reply within its budget."""
-    return Diagnosis(
-        case.area_id,
-        "unidentifiable",
-        "low",
-        [c["tool"] for c in ledger.calls.values()],
-        "no valid final answer",
-        True,
-        rejection="no_valid_final",
-    )
 
 
 def ledger_records(ledger: EvidenceLedger) -> List[Dict[str, Any]]:
     """Every tool call of a ledger with its output as sent to the LLM (NaN as null), in call order."""
     return [{"call_id": cid, "tool": c["tool"], "output": _jsonable(c["output"])} for cid, c in ledger.calls.items()]
-
-
-def attach_trace(d: Diagnosis, ledger: EvidenceLedger, messages: List[Dict[str, str]]) -> Diagnosis:
-    """Adds the tool calls and the full exchange to a diagnosis (recording only; the conclusion is unchanged)."""
-    d.calls = ledger_records(ledger)
-    d.transcript = list(messages)
-    return d
 
 
 SINGLE_SHOT_STEPS = """How to decide: every tool has already been called for you and its output is in the user message
@@ -655,7 +606,14 @@ class SingleShotMechanismPolicy:
         tools = [r.tool_name for r in history]
         if step.kind != "final" or step.final_response is None:
             self.rejections += 1
-            reason = "citation_mismatch" if step.error == "malformed evidence field" else "no_valid_final"
+            error = step.error or ""
+            reason = (
+                "citation_mismatch"
+                if error == "malformed evidence field"
+                else "unparseable_reply"
+                if error.startswith("unparseable reply")
+                else "no_valid_final"
+            )
             return Diagnosis(
                 case.area_id,
                 "unidentifiable",
@@ -713,6 +671,7 @@ def build_area_cases(
     city_rain_total_mm: Optional[float] = None,
     text=None,
     include_impacts: bool = True,
+    bundle=None,
 ) -> List[AreaCase]:
     """Area cases for one event from saved targets and features (retrospective diagnosis).
 
@@ -747,11 +706,11 @@ def build_area_cases(
     }
     area_text: Dict[str, Dict[str, Any]] = {}
     if text is not None and text.connected:
-        from urban_resilience.grid.build import load_panel
-        from urban_resilience.grid.targets import load_grid_events
+        from urban_resilience.data import default_beijing_bundle
 
-        spec = next(e for e in load_grid_events(eligible_only=False) if e.event_id == event_id)
-        cells = load_panel(int(panel[:-1])).cells if panel.endswith("m") and panel[:-1].isdigit() else table
+        data_bundle = bundle or default_beijing_bundle()
+        spec = next(e for e in data_bundle.events.load_events(eligible_only=False) if e.event_id == event_id)
+        cells = data_bundle.load_panel(panel).cells if panel.endswith("m") and panel[:-1].isdigit() else table
         window_end = spec.shock_end + pd.Timedelta(hours=spec.horizon_hours)
         area_text = text.contexts(
             spec.onset, window_end, cells.loc[cells.index.intersection(table.index)], include_impacts
@@ -768,27 +727,6 @@ def build_area_cases(
             AreaCase(str(area_id), event_id, evidence, area_context, list((memory or {}).get(str(area_id), [])))
         )
     return cases
-
-
-def diagnose_events(event_ids: Sequence[str], policy, panel: str = "2000m") -> pd.DataFrame:
-    """Runs a policy over events in time order, feeding each area's earlier conclusions back as memory."""
-    memory: Dict[str, List[Dict[str, Any]]] = {}
-    rows = []
-    for event_id in event_ids:
-        for case in build_area_cases(event_id, panel, memory):
-            d = policy.diagnose(case)
-            rows.append(
-                {
-                    "event_id": event_id,
-                    "area_id": d.area_id,
-                    "mechanism": d.mechanism,
-                    "confidence": d.confidence,
-                    "tools": len(d.tools_called),
-                    "rejected": d.rejected,
-                }
-            )
-            memory.setdefault(d.area_id, []).append({"event_id": event_id, "mechanism": d.mechanism})
-    return pd.DataFrame(rows)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -886,6 +824,8 @@ def run_policy_batch(
             if d is not None and d.transcript is not None
             else None
         )
+        if trace is not None and d.subagents:
+            trace["subagents"] = d.subagents
         return rec, None, trace
 
     records = BatchRunner(store, workers=workers).run_events(event_list, make_policy, items_for_event, execute_item)
@@ -919,6 +859,31 @@ def stratified_sample(
 def sample_areas(sample: pd.DataFrame) -> Dict[str, List[str]]:
     """Area ids per event of a stratified sample, for ``run_policy_batch(areas=...)``."""
     return {e: [str(a) for a in g["area_id"]] for e, g in sample.groupby("event_id")}
+
+
+UNRESOLVED_ERROR = "unresolved_error"
+
+
+def scored_records(records: pd.DataFrame) -> pd.DataFrame:
+    """Every case of a run, ready for scoring: a case whose latest record still has an ``error`` (no answer after the
+    retries) counts as a failure of its policy -- ``unidentifiable``, rejected as ``unresolved_error`` -- like any
+    rejected answer. No case drops out of a comparison because one policy failed on it (addendum of 2026-12-15)."""
+    if records.empty or "error" not in records:
+        return records
+    out = records.copy()
+    failed = out["error"].notna().to_numpy()
+    if failed.any():
+        for column, value in (
+            ("mechanism", "unidentifiable"),
+            ("confidence", "low"),
+            ("rejected", True),
+            ("rejection", UNRESOLVED_ERROR),
+        ):
+            if column not in out:
+                out[column] = None
+            out[column] = out[column].astype(object)
+            out.loc[failed, column] = value
+    return out
 
 
 def summarise_batch(records: pd.DataFrame) -> Dict[str, Any]:

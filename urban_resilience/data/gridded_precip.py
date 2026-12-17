@@ -45,7 +45,11 @@ def download_gridded_precip(
     batch: int = 40,
     pause_s: float = 2.0,
 ) -> Path:
-    """Fetches hourly ERA5-Land precipitation for the lattice in batches and writes a compressed archive."""
+    """Fetches hourly ECMWF IFS precipitation (Open-Meteo archive, ``MODEL``) for the lattice in batches and writes a
+    compressed archive. Batch responses are cached for resumption; cache files and the archive are written atomically,
+    so an interrupted run never leaves a truncated file that a later run would read."""
+    from urban_resilience.fileio import atomic_path, write_text_atomic
+
     points = lattice_points()
     cache = ProjectPaths.DATA_DIR / "beijing_sources" / "raw" / f"{MODEL}_precip_batches"  # git-ignored resume cache
     cache.mkdir(parents=True, exist_ok=True)
@@ -76,7 +80,7 @@ def download_gridded_precip(
                     if attempt == 7:
                         raise
                     time.sleep(min(60, 5 * 2 ** attempt))
-            cached.write_text(json.dumps(payload), encoding="utf-8")
+            write_text_atomic(cached, json.dumps(payload))
             time.sleep(pause_s)
         payload = payload if isinstance(payload, list) else [payload]
         for block in payload:
@@ -90,15 +94,15 @@ def download_gridded_precip(
             columns.append(np.asarray([np.nan if v is None else v for v in values], dtype=float))
     precip = np.column_stack(columns).astype(np.float32)  # NaN where the archive has no value
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        path,
-        times=np.asarray(times),
-        lon=points.lon.to_numpy(),
-        lat=points.lat.to_numpy(),
-        precip_mm=precip,
-        source=np.asarray(f"Open-Meteo archive, models={MODEL}, hourly precipitation, {start_date}..{end_date}"),
-    )
+    with atomic_path(path) as tmp, tmp.open("wb") as stream:  # a file object keeps savez from renaming it
+        np.savez_compressed(
+            stream,
+            times=np.asarray(times),
+            lon=points.lon.to_numpy(),
+            lat=points.lat.to_numpy(),
+            precip_mm=precip,
+            source=np.asarray(f"Open-Meteo archive, models={MODEL}, hourly precipitation, {start_date}..{end_date}"),
+        )
     return path
 
 
@@ -128,6 +132,14 @@ class GriddedPrecip:
         dy = np.asarray(lat)[:, None] - self.lat[None, :]
         return np.argmin(dx * dx + dy * dy, axis=1)
 
-    def at_locations(self, lon: np.ndarray, lat: np.ndarray) -> Dict[str, np.ndarray]:
+    def at_locations(
+        self, lon: np.ndarray, lat: np.ndarray, start=None, end=None
+    ) -> Dict[str, np.ndarray]:
+        """Hourly rain at the nearest lattice point of each WGS-84 location, for ``[start, end)`` when given."""
         idx = self.nearest_index(lon, lat)
-        return {"point_index": idx, "precip_mm": self.precip[:, idx]}
+        rows = np.ones(len(self.times), dtype=bool)
+        if start is not None:
+            rows &= self.times >= pd.Timestamp(start)
+        if end is not None:
+            rows &= self.times < pd.Timestamp(end)
+        return {"point_index": idx, "precip_mm": self.precip[rows][:, idx], "times": self.times[rows]}

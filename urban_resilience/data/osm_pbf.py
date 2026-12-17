@@ -9,10 +9,18 @@ from typing import Any, Dict, List
 import osmium
 
 from urban_resilience.config import ProjectPaths
+from urban_resilience.fileio import write_text_atomic
 
 
 def poi_category(tags: Dict[str, Any]) -> str | None:
-    """Coarse POI category of an OSM element (None = not a POI of interest)."""
+    """Coarse POI category of an OSM element (None = not a POI of interest).
+
+    This decides which POIs are extracted at all, and so defines the ``b_osm_poi_*`` and ``b_osm_transit_stops``
+    features: selected amenities, any shop or office, railway stations/halts/tram stops, bus stops and public-transport
+    elements. Tourism and leisure POIs and stand-alone subway entrances are not extracted. The definition is frozen
+    with the pre-registered features (the 2026 test results without the LLM were computed with it); a broader POI set
+    would be an exploratory sensitivity analysis, never a silent change (addendum of 2026-12-15).
+    """
     amenity, shop, office = tags.get("amenity", ""), tags.get("shop", ""), tags.get("office", "")
     railway, highway, public_transport = tags.get("railway", ""), tags.get("highway", ""), tags.get("public_transport", "")
     if amenity in ("hospital", "clinic", "doctors", "pharmacy"):
@@ -94,16 +102,10 @@ def convert_geofabrik_beijing_pbf() -> None:
             key: header.get(key)
             for key in ("osmosis_replication_timestamp", "osmosis_replication_sequence_number", "osmosis_replication_base_url")
         }
-    (raw / "osm_geofabrik_metadata.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    write_text_atomic(raw / "osm_geofabrik_metadata.json", json.dumps(metadata, ensure_ascii=False, indent=2))
     for kind, elements in (("poi", handler.poi), ("roads", handler.roads)):
         target = raw / f"osm_{kind}_geofabrik_beijing_current.json"
-        target.write_text(
-            json.dumps({"elements": elements}, ensure_ascii=False),
-            encoding="utf-8",
-        )
+        write_text_atomic(target, json.dumps({"elements": elements}, ensure_ascii=False))
         print(f"Wrote {target}: {len(elements)} elements")
 
 

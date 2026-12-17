@@ -354,22 +354,39 @@ def _test_rows(
     return rows
 
 
+def _mark_unfinished(rows: List[Dict[str, Any]], manifest: Optional[Dict[str, Any]]) -> None:
+    """Test-run rows of a run that is not closed are provisional: an interrupted run, or one held open by LLM cases
+    without an answer, has written its reports already (``test_run.run_test``). Cases closed with ``--accept-errors``
+    are named in the LLM rows' evidence, since they were scored as LLM failures."""
+    status = (manifest or {}).get("status", "no manifest")
+    errors = sum(((manifest or {}).get("unresolved_errors") or {}).values())
+    for row in rows:
+        if status != "finished" and row["verdict"] != "pending":
+            row["verdict"] = f"provisional ({status}): {row['verdict']}"
+        if errors and row["id"] in ("C8", "C9"):
+            row["calibrated_evidence"] += f"; {errors} LLM cases without an answer scored as failures"
+
+
 def build_survival_table(
     run_dir: Optional[Path] = None,
     measurement: Optional[Path] = None,
     diagnostics: Optional[Path] = GRID / "targets" / "diagnostics.json",
 ) -> List[Dict[str, Any]]:
-    """All rows, ordered by question; missing inputs give pending rows."""
+    """All rows, ordered by question; missing inputs give pending rows, and the test-run rows of a run whose
+    ``manifest.json`` is not ``finished`` are marked provisional."""
     run_dir = Path(run_dir) if run_dir else None
     rows = _e1_rows(_read(run_dir / "e1.json") if run_dir else None)
     rows.insert(2, _stability_row(_read(diagnostics)))
     rows += _measurement_rows(_read(Path(measurement) / "summary.json") if measurement else None)
-    rows += _test_rows(
+    test_rows = _test_rows(
         _read(run_dir / "results.json") if run_dir else None,
         _read(run_dir / "e3" / "report.json") if run_dir else None,
         _read(run_dir / "external_check.json") if run_dir else None,
         _read(run_dir / "hard_cases" / "report.json") if run_dir else None,
     )
+    if run_dir is not None:
+        _mark_unfinished(test_rows, _read(run_dir / "manifest.json"))
+    rows += test_rows
     order = ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7"]
     return sorted(rows, key=lambda r: (order.index(r["question"][:2]), r["id"]))
 

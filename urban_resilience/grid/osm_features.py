@@ -5,7 +5,9 @@ coverage-limited proxies, used until surveyed POI / transit / building / EULUC d
 WGS-84 and are converted to GCJ-02 before assignment to Gaode cells (see :mod:`static_features`).
 
 * roads: ``b_osm_road_km_density`` (km per km^2), ``b_osm_major_road_share`` (motorway..secondary share);
-* POIs: ``b_osm_poi_log_count``, ``b_osm_poi_entropy`` (category diversity), ``b_osm_transit_stops``;
+* POIs: ``b_osm_poi_log_count``, ``b_osm_poi_entropy`` (category diversity), ``b_osm_transit_stops``, over the POIs
+  that :func:`urban_resilience.data.osm_pbf.poi_category` extracts (selected amenities, shops, offices, stations and
+  stops; no tourism or leisure POIs and no stand-alone subway entrances: a frozen definition);
 * land use (``landuse``/``leisure``/``natural`` polygons rasterised at ~50 m): shares of residential,
   commercial, industrial, green and water land.
 """
@@ -72,13 +74,17 @@ def road_features(cells: pd.DataFrame, path: Optional[Path] = None) -> pd.DataFr
 
 
 def _poi_category(tags: Dict[str, str]) -> Optional[str]:
+    """Feature category of an extracted POI: ``transit``, ``amenity:<value>``, ``shop`` or ``office``.
+
+    Every extracted POI has one of these (``osm_pbf.poi_category`` extracts nothing else, so tourism and leisure keys
+    never decide a category). A subway entrance counts as transit only when it was extracted for another tag."""
     if (
         tags.get("public_transport")
         or tags.get("highway") == "bus_stop"
         or tags.get("railway") in ("station", "subway_entrance", "halt", "tram_stop")
     ):
         return "transit"
-    for key in ("amenity", "shop", "office", "tourism", "leisure"):
+    for key in ("amenity", "shop", "office"):
         if key in tags:
             return f"{key}:{tags[key]}" if key == "amenity" else key
     return None

@@ -58,8 +58,10 @@ def _write(tmp_path):
 def test_district_names_and_coordinates():
     assert district_code("海淀区") == district_code("海淀") == district_code("BJ_haidian") == "BJ_HAIDIAN"
     assert district_code("全市") == "ALL" and district_code("纽约") is None and district_code(None) is None
-    lon, lat = to_gcj02([116.3, 116.3, 116.3], [39.9, 39.9, 39.9], ["WGS-84", "GCJ-02", "unknown"])
+    lon, lat = to_gcj02([116.3, 116.3, np.nan], [39.9, 39.9, np.nan], ["WGS-84", "GCJ-02", "unknown"])
     assert 0.004 < lon[0] - 116.3 < 0.008 and lon[1] == 116.3 and np.isnan(lon[2])  # ~0.5 km offset in Beijing
+    with pytest.raises(ValueError, match="unknown system"):  # a located record is never given a guessed system
+        to_gcj02([116.3], [39.9], ["unknown"])
 
 
 def test_warnings_only_before_onset_and_for_the_district(tmp_path):
@@ -125,6 +127,24 @@ def test_event_context_tool_shows_text_and_scripted_client_matches_rules():
     assert client.token_usage["total_tokens"] > 0
 
 
+def fake_bundle(specs, cells=None, calibration_events=()):
+    """A data bundle with the given registered events and a panel holding only ``cells``."""
+    from urban_resilience.data import CityDataBundle
+
+    class Events:
+        def load_events(self, eligible_only=True):
+            return list(specs)
+
+    class Mobility:
+        def load_panel(self, panel_name="1000m"):
+            return type("P", (), {"cells": cells})()
+
+        def available_panels(self):
+            return ["1000m"]
+
+    return CityDataBundle("test", Mobility(), None, None, None, Events(), None, calibration_events)
+
+
 def test_external_check_tables(tmp_path):
     wp, ip = _write(tmp_path)
     text = TextEvidence.load(wp, ip)
@@ -132,28 +152,19 @@ def test_external_check_tables(tmp_path):
     class Spec:
         event_id, onset, shock_end, horizon_hours = "E", ONSET, ONSET + pd.Timedelta(hours=18), 48
 
-    import urban_resilience.grid.targets as targets
-    import urban_resilience.grid.build as build
-
     cells = pd.DataFrame(
         {"longitude": [116.30, 116.50, 116.70], "latitude": [39.95] * 3},
         index=pd.Index(["a", "b", "c"], name="unit_id"),
     )
-    monkey = pytest.MonkeyPatch()
-    monkey.setattr(targets, "load_grid_events", lambda eligible_only=True: [Spec()])
-    monkey.setattr(build, "load_panel", lambda scale: type("P", (), {"cells": cells})())
-    try:
-        diag = pd.DataFrame(
-            {
-                "event_id": "E",
-                "area_id": ["a", "b", "c"],
-                "error": None,
-                "mechanism": ["local_exposure_loss", "citywide_avoidance", "functional_sensitivity_loss"],
-            }
-        )
-        out = external_check(["E"], {"fixed_order": diag}, text, saw_impacts=())
-    finally:
-        monkey.undo()
+    diag = pd.DataFrame(
+        {
+            "event_id": "E",
+            "area_id": ["a", "b", "c"],
+            "error": None,
+            "mechanism": ["local_exposure_loss", "citywide_avoidance", "functional_sensitivity_loss"],
+        }
+    )
+    out = external_check(["E"], {"fixed_order": diag}, text, saw_impacts=(), bundle=fake_bundle([Spec()], cells))
     res = out["events"]["E"]
     assert res["areas_with_record"] == 1
     assert res["policies"]["fixed_order"]["table"] == [[1, 0], [1, 1]]
@@ -168,7 +179,7 @@ def test_estimate_counts_cases():
     assert est["approx_tokens"] == est["total_cases"] * 7400
 
 
-def test_calibration_config_excludes_test_events(monkeypatch):
+def test_calibration_config_excludes_test_events():
     from urban_resilience.grid.evaluation import calibration_config
     from urban_resilience.grid.response import EventSpec
     from urban_resilience.grid.test_run import CALIBRATION_EVENTS
@@ -177,8 +188,7 @@ def test_calibration_config_excludes_test_events(monkeypatch):
         EventSpec(CALIBRATION_EVENTS[0], pd.Timestamp("2023-09-08 17:00+08:00"), pd.Timestamp("2023-09-09 22:00+08:00")),
         EventSpec("BJGRID_20260516_RAIN", pd.Timestamp("2026-05-16 08:00+08:00"), pd.Timestamp("2026-05-17 18:00+08:00")),
     ]
-    monkeypatch.setattr("urban_resilience.grid.targets.load_grid_events", lambda *a, **kw: fake_events)
-    cfg = calibration_config(panel="1000m")
+    cfg = calibration_config(panel="1000m", bundle=fake_bundle(fake_events, calibration_events=CALIBRATION_EVENTS))
     assert cfg.eval_events == [CALIBRATION_EVENTS[0]]
     assert cfg.train_events == [CALIBRATION_EVENTS[0]]
 
@@ -230,3 +240,54 @@ def test_summarise_batch_counts_duplicate_tool_calls():
     summary = summarise_batch(df)
     assert summary["duplicate_tool_calls"] == 1
     assert summary["cases_with_duplicate_tools"] == 1
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# ledger parsing (2026-12-16): no time, coordinate or level is lost or guessed silently
+# --------------------------------------------------------------------------------------------------------------------
+
+
+def test_warning_times_with_and_without_offsets_all_parse(tmp_path):
+    from urban_resilience.grid.text_evidence import load_warnings
+
+    path = tmp_path / "warnings.csv"
+    path.write_text(
+        "issue_time,affected_districts,severity_level,raw_text\n"
+        "2026-07-01 10:00,海淀区,暴雨蓝色,a\n"
+        "2026-07-01T11:00:00+08:00,朝阳,暴雨黄色,b\n"
+        "2026-07-01T03:00:00Z,全市,3,c\n",
+        encoding="utf-8",
+    )
+    w = load_warnings(path)
+    assert list(w["issue_time"].dt.hour) == [10, 11, 11]  # the UTC time is 11:00 local
+    assert list(w["level"]) == [1.0, 2.0, 3.0]
+
+
+def test_warning_levels_from_colours_numbers_and_grades():
+    from urban_resilience.grid.text_evidence import warning_level
+
+    assert [warning_level(v) for v in ("暴雨红色预警", "Orange", "2", "Ⅳ级", "iii级", "rain", "")] == [4, 3, 2, 1, 2, 0, 0]
+
+
+def test_impact_coordinates_need_a_known_system(tmp_path):
+    from urban_resilience.grid.text_evidence import load_impacts
+
+    head = "event_date,report_time,district,lon,lat"
+    (tmp_path / "no_crs.csv").write_text(f"{head},impact_type\n2026-07-01,2026-07-01 15:00,海淀,116.3,39.98,积水\n",
+                                         encoding="utf-8")
+    with pytest.raises(ValueError, match="needs a crs column"):
+        load_impacts(tmp_path / "no_crs.csv")
+    (tmp_path / "odd.csv").write_text(f"{head},crs\n2026-07-01,2026-07-01 15:00,海淀,116.3,39.98,CGCS2000\n",
+                                      encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown system"):
+        load_impacts(tmp_path / "odd.csv")
+    rows = [
+        "2026-07-01,2026-07-01 15:00,海淀,116.3,39.98,WGS 84",
+        "2026-07-01,2026-07-01 15:00,海淀,116.3,39.98,gcj-02",
+        "2026-07-01,2026-07-01 15:00,海淀,116.3,39.98,bd-09ll",
+        "2026-07-01,2026-07-01 15:00,海淀,,,",  # no coordinates: no system needed, no area match
+    ]
+    (tmp_path / "ok.csv").write_text("\n".join([f"{head},crs", *rows]) + "\n", encoding="utf-8")
+    i = load_impacts(tmp_path / "ok.csv")
+    assert i["lon_gcj"].iloc[1] == 116.3 and i["lon_gcj"].iloc[0] > 116.3 > i["lon_gcj"].iloc[2]
+    assert np.isnan(i["lon_gcj"].iloc[3])

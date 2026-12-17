@@ -7,7 +7,8 @@ Division of labour (see docs/agentic_layer_design.md):
 2. **Triage** flags the units where a fixed pipeline acts blindly: metric ambiguity, model conflict, neighbourhood
    conflict, insufficient pre-event evidence. A fixed budget of cases per event is passed on.
 3. A **controller** resolves each case by calling deterministic diagnostic tools (pre-event data only) and returning
-   one decision: ``keep`` the base prediction, ``adjust`` it (bounded to one residual s.d.), or ``abstain``.
+   one decision: ``keep`` the base prediction, ``adjust`` it (bounded to one ``pred_sd``: the s.d. of the base
+   predictions over the event's units), or ``abstain``.
 4. Controllers share tools, budget and decision bounds and differ only in orchestration: fixed order, random order,
    learned (non-LLM) router, LLM agent. Every number an LLM cites must match a recorded tool output, otherwise the
    decision is rejected and the base prediction kept (anti-fabrication).
@@ -42,7 +43,9 @@ class UnitCase:
     base_pred: float
     pred_a: float  # model A (no mobility) prediction: disagreement with base = model conflict
     neighbour_pred: float  # mean base prediction of the k nearest units
-    residual_sd: float  # local scale for bounded adjustments
+    # s.d. of the base predictions over all of the event's units: the scale of every gap and the bound of an
+    # adjustment. Not a residual s.d., which would need the observed outcome; stored as "residual_sd" before 2026-12-15.
+    pred_sd: float
     features: Dict[str, float]
     flags: List[str] = field(default_factory=list)
     priority: float = 0.0
@@ -100,7 +103,7 @@ def build_cases(
                 base_pred=float(base[i]),
                 pred_a=float(pred_a[i]),
                 neighbour_pred=float(neighbour[i]),
-                residual_sd=float(spread),
+                pred_sd=float(spread),
                 features={c: float(frame[c].iloc[i]) for c in feature_cols},
                 flags=[name for name, mask in flags.items() if mask[i]],
                 priority=float(score[i]),
@@ -150,7 +153,7 @@ def _tool_neighbourhood(case: UnitCase) -> Dict[str, Any]:
     return {
         "neighbour_mean_prediction": case.neighbour_pred,
         "base_prediction": case.base_pred,
-        "gap_in_sd": (case.base_pred - case.neighbour_pred) / case.residual_sd,
+        "gap_in_sd": (case.base_pred - case.neighbour_pred) / case.pred_sd,
         "neighbour_sync": case.features.get("m_neighbour_sync", np.nan),
     }
 
@@ -159,7 +162,7 @@ def _tool_model_disagreement(case: UnitCase) -> Dict[str, Any]:
     return {
         "with_mobility": case.base_pred,
         "without_mobility": case.pred_a,
-        "gap_in_sd": (case.base_pred - case.pred_a) / case.residual_sd,
+        "gap_in_sd": (case.base_pred - case.pred_a) / case.pred_sd,
     }
 
 
@@ -230,13 +233,15 @@ class Decision:
     # trace of an LLM decision (recording only): cited evidence, failed checks, rejection type, tool calls, exchange
     evidence: List[Dict[str, Any]] = field(default_factory=list)
     problems: List[str] = field(default_factory=list)
-    rejection: Optional[str] = None  # no_valid_final | unknown_action | citation_mismatch | missing_evidence | ...
+    # no_valid_final | unparseable_reply | unknown_action | citation_mismatch | missing_evidence | unresolved_error | ...
+    rejection: Optional[str] = None
     calls: List[Dict[str, Any]] = field(default_factory=list)
     transcript: Optional[List[Dict[str, str]]] = None
+    subagents: List[Dict[str, Any]] = field(default_factory=list)  # transcripts of delegated subagent sessions
 
 
 def bounded(case: UnitCase, value: float) -> float:
-    return float(np.clip(value, case.base_pred - case.residual_sd, case.base_pred + case.residual_sd))
+    return float(np.clip(value, case.base_pred - case.pred_sd, case.base_pred + case.pred_sd))
 
 
 def rule_decision(case: UnitCase, ledger: ToolLedger) -> Decision:
@@ -301,8 +306,8 @@ CANDIDATE_CORRECTIONS = {
 def _router_features(case: UnitCase) -> List[float]:
     f = case.features
     return [
-        (case.base_pred - case.neighbour_pred) / case.residual_sd,
-        (case.base_pred - case.pred_a) / case.residual_sd,
+        (case.base_pred - case.neighbour_pred) / case.pred_sd,
+        (case.base_pred - case.pred_a) / case.pred_sd,
         f.get("m_neighbour_sync", np.nan),
         f.get("m_daytype_divergence", np.nan),
         f.get("m_entropy_workday", np.nan),
@@ -417,12 +422,13 @@ class LLMAgentPolicy:
                 flags=", ".join(case.flags), tools=", ".join(tool_names), max_calls=self.max_calls
             ),
             initial_user_message=json.dumps(
-                {"unit_id": case.unit_id, "base_prediction": case.base_pred, "sd": case.residual_sd}
+                {"unit_id": case.unit_id, "base_prediction": case.base_pred, "sd": case.pred_sd}
             ),
         )
         called = [r.tool_name for r in res.tool_records]
         calls = [{"call_id": r.call_id, "tool": r.tool_name, "output": r.output} for r in res.tool_records]
         transcript = [{"role": m.role, "content": m.content} for m in res.conversation.messages]
+        subagents = res.subagent_transcripts()
         cited = (
             [{"call_id": c.call_id, "key": c.key, "value": c.value} for c in res.final_response.citations]
             if res.final_response is not None
@@ -441,6 +447,7 @@ class LLMAgentPolicy:
                 rejection=res.rejection_reason,
                 calls=calls,
                 transcript=transcript,
+                subagents=subagents,
             )
         if res.decision == "adjust":
             value = res.final_response.payload.get("value") if res.final_response is not None else None
@@ -465,6 +472,7 @@ class LLMAgentPolicy:
                 evidence=cited,
                 calls=calls,
                 transcript=transcript,
+                subagents=subagents,
             )
         return Decision(
             res.decision,
@@ -474,6 +482,7 @@ class LLMAgentPolicy:
             evidence=cited,
             calls=calls,
             transcript=transcript,
+            subagents=subagents,
         )
 
 
@@ -561,7 +570,8 @@ def case_to_dict(case: UnitCase) -> Dict[str, Any]:
 
 
 def case_from_dict(item: Dict[str, Any]) -> UnitCase:
-    """Inverse of ``case_to_dict`` (JSON nulls come back as NaN)."""
+    """Inverse of ``case_to_dict`` (JSON nulls come back as NaN; case files written before 2026-12-15 name ``pred_sd``
+    ``residual_sd``)."""
 
     def num(v):
         return float("nan") if v is None else v
@@ -571,7 +581,7 @@ def case_from_dict(item: Dict[str, Any]) -> UnitCase:
         base_pred=num(item["base_pred"]),
         pred_a=num(item["pred_a"]),
         neighbour_pred=num(item["neighbour_pred"]),
-        residual_sd=num(item["residual_sd"]),
+        pred_sd=num(item["pred_sd"] if "pred_sd" in item else item["residual_sd"]),  # older case files
         features={k: num(v) for k, v in item["features"].items()},
         flags=list(item.get("flags", [])),
         priority=num(item.get("priority", 0.0)),
@@ -645,6 +655,8 @@ def run_hard_case_batch(
             if d is not None and d.transcript is not None
             else None
         )
+        if trace is not None and d.subagents:
+            trace["subagents"] = d.subagents
         return rec, None, trace
 
     records = BatchRunner(store, workers=workers).run_events(
@@ -652,6 +664,34 @@ def run_hard_case_batch(
     )
     rows = [rec for (e, _), rec in records.items() if e in cases_by_event]
     return pd.DataFrame(rows)
+
+
+def llm_decision_rows(records: pd.DataFrame, cases_by_event: Dict[str, Sequence[UnitCase]]) -> List[Dict[str, Any]]:
+    """Decision rows of an LLM hard-case run for ``compare_controllers``, one per case of ``cases_by_event``.
+
+    A case whose latest record still has an ``error`` (no answer after the retries) counts as a failure of the LLM:
+    the base prediction is kept, exactly as for a rejected answer (addendum 4's fallback; addendum of 2026-12-15).
+    A case without any record counts the same way, so no case drops out of the paired comparison."""
+    latest = {(r["event_id"], r["unit_id"]): r for r in records.to_dict("records")} if len(records) else {}
+    rows = []
+    for event_id, cases in cases_by_event.items():
+        for case in cases:
+            rec = latest.get((event_id, case.unit_id))
+            answered = rec is not None and (rec.get("error") is None or rec.get("error") != rec.get("error"))
+            if answered:
+                rows.append({k: rec[k] for k in ("event_id", "unit_id", "policy", "action", "value")})
+            else:
+                policy = rec.get("policy", "llm_agent") if rec is not None else "llm_agent"
+                rows.append(
+                    {
+                        "event_id": event_id,
+                        "unit_id": case.unit_id,
+                        "policy": policy,
+                        "action": "keep",
+                        "value": case.base_pred,
+                    }
+                )
+    return rows
 
 
 def compare_controllers(
