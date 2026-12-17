@@ -18,7 +18,7 @@ Everything that does not need an LLM key has been run; only `run-test --yes` rem
 | How fast and how far does activity recover? | Recovery vs placebos (exploratory) | Duration not identifiable; level only in 05-24/25, decay in 05-24/25 and 09-08; citywide curve inconclusive (Fisher p = 0.096 by hours above the placebo band, 0.036 by area) | After the test run (`measure`) |
 | Does finer resolution add information? | Same tests at 1/2/4 km and district (exploratory) | No evidence that 1 km identifies more; event x metric pairs 10 / 11 / 10 / 6 (counts only) | After the test run (`measure`) |
 | Do pre-event mobility rhythms predict the response? | H-A | Primary (placebo benchmark): not supported (Fisher p = 0.99); interval rule: supported | Primary (placebo benchmark): inconclusive (Fisher p = 0.35); interval rule: supported |
-| Can the dominant mechanism be identified? | E3, semi-synthetic | Macro-F1: fixed rules 0.44, learned classifier 0.59 (CV) | Fixed rules 0.54, learned classifier 0.58 |
+| Can the dominant mechanism be identified? | E3, semi-synthetic | Macro-F1: fixed rules 0.44, learned classifier 0.52 (CV with events that share placebo days held out together; 0.59 when they were split) | Fixed rules 0.54, learned classifier 0.58 |
 | Does an LLM agent add to the baselines? | E3 / E4 / real events; H-B hard cases | Not run | Waiting for `URBAN_LLM_API_KEY` (8,760 pre-registered cases incl. 1,200 hard cases, plus about 2,000 exploratory ones) |
 
 System architecture and data provider contracts are documented in `docs/architecture.md`;
@@ -27,25 +27,31 @@ System architecture and data provider contracts are documented in `docs/architec
 ## Layout
 
 ```text
-urban_resilience/grid/      the grid-level research code
-  panel.py, build.py, expanded.py, od.py, cells.py, crs.py   mobility panels (500 m, 1 km, 2 km, OD)
+urban_resilience/grid/      the grid-level research code (cells.py, crs.py, text_evidence.py re-export moved code)
+  panel.py, build.py, expanded.py, od.py                     building mobility panels (500 m, 1 km, 2 km, OD)
   events.py, targets.py, baseline.py, response.py            event screening, counterfactual baseline, labels,
                                                              placebo tests, net beyond-city 4R metrics
-  features.py, static_features.py, osm_features.py,          pre-event features (leakage-guarded) and built
-  euluc_features.py                                          environment (OSM, EULUC-China 2.0)
+  features.py, static_features.py, osm_features.py,          pre-event features (leakage-guarded); building the
+  euluc_features.py                                          static caches (population, terrain, OSM, EULUC 2.0)
   evaluation.py                                              hypothesis A (placebo-benchmarked)
   redistribution.py                                          OD demand redistribution (descriptive)
   agentic.py                                                 H-B: hard-unit triage, controllers, paired test
   mechanism_agent.py                                         mechanism diagnosis: tools, rule tree, learned and
                                                              LLM policies, resumable batch runs
   injection.py                                               semi-synthetic test: known mechanisms on ordinary days
-  text_evidence.py                                           warning texts and impact records for the agent
   test_run.py                                                one-shot pre-registered test run and its rehearsal
   measurement.py                                             recovery, response curve and scale vs placebos
   survival.py                                                the survival table (paper table 1) from the outputs
-urban_resilience/llm/       LLM client (OpenAI-compatible; key from the environment only)
-urban_resilience/data/      converters for public data (gridded rainfall, OSM extract)
+urban_resilience/core/      shared science types: GridPanel, EventSpec, cell geometry, GCJ-02/WGS-84 (no other imports)
+urban_resilience/domain/    agent concepts and ports (messages, steps, tools, subagents; no other project imports)
+urban_resilience/application/  AgentLoop (ReAct loop, subagents), StrictEvidenceAuditor, BatchRunner (resumable)
+urban_resilience/adapters/  LLM wire format, JSONL session store (redacted), grid cases -> AgentContext
+urban_resilience/llm/       LLM client (OpenAI-compatible; key from the environment only), mock and replay clients
+urban_resilience/data/      data provider contracts and the local Beijing bundle: the only way pipeline code reads
+                            inputs (registry.py, calendar.py, rainfall, panels, static_features.py, text_evidence.py
+                            for warning and impact ledgers); converters for public data (gridded rainfall, OSM)
 urban_resilience/config.py  project paths
+urban_resilience/fileio.py  atomic file writes (downloads, caches, manifest)
 prepare_beijing_data.py     command line for every step below
 tests/                      unit and integration tests (pytest)
 docs/                       architecture and data interface documentation
@@ -122,8 +128,17 @@ python prepare_beijing_data.py survival-table --run-dir outputs/grid/test_run --
   offline stand-in for the LLM (no network, no cost).
 - `run-test` is the one-shot test run. Without `--yes` it only prints the test events and the LLM cost
   estimate. It refuses to start with uncommitted changes and refuses to run again once finished; an
-  interrupted run resumes. Its `manifest.json` records the code commit, input hashes and the SHA-256 of
-  every output.
+  interrupted run resumes, but only with the commit, input hashes, settings and package versions it started
+  with. Its `manifest.json` records the code commit, input hashes and the SHA-256 of every output.
+- In every LLM comparison a case without an answer counts as a failure of the LLM, never as a missing case: a reply
+  that is not one JSON object is rejected (`unparseable_reply`), and a case that still fails after the client's
+  retries (network or provider error) is scored as `unresolved_error`. The test run is not closed while such cases
+  remain: run `run-test --yes` again later to retry them, or add `--accept-errors` to close it with them counted as
+  failures.
+- Rainfall is read from the product covering each event's own period (`gridded_hourly_precip.npz` for
+  2023-24, `gridded_hourly_precip_<year>.npz` otherwise, found automatically); a step that needs an event's
+  rainfall stops with an error when that product is missing instead of treating the event as dry. Rebuilding the
+  event registry (`build-grid-targets`) keeps registered events outside the re-screened period.
 - `measure` (after the test run; `--rehearsal` for the calibration events) puts recovery, the citywide response curve
   and the coarser levels (2 km, 4 km, district) through the placebo tests. No LLM; exploratory (addendum 13).
 - `survival-table` prints the survival table from a run directory and a measurement directory; missing inputs are
