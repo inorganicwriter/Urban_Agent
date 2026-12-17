@@ -8,7 +8,8 @@ answered with the same placebo calibration: a claim counts only if it does not a
 at the same clock time.
 
 The primary spatial unit is 1 km. Calibration uses four 2023-2024 events; the 2026 test period has six eligible events.
-Everything that does not need an LLM key has been run; only `run-test --yes` remains.
+Everything that does not need an LLM key has been run on the server. Before the one-shot `run-test --yes`, the
+test-period data are rebuilt with the current code and checked (`docs/server_data_integration.md`).
 
 ## Where things stand
 
@@ -21,7 +22,8 @@ Everything that does not need an LLM key has been run; only `run-test --yes` rem
 | Can the dominant mechanism be identified? | E3, semi-synthetic | Macro-F1: fixed rules 0.44, learned classifier 0.52 (CV with events that share placebo days held out together; 0.59 when they were split) | Fixed rules 0.54, learned classifier 0.58 |
 | Does an LLM agent add to the baselines? | E3 / E4 / real events; H-B hard cases | Not run | Waiting for `URBAN_LLM_API_KEY` (8,760 pre-registered cases incl. 1,200 hard cases, plus about 2,000 exploratory ones) |
 
-System architecture and data provider contracts are documented in `docs/architecture.md`;
+System architecture and data provider contracts are documented in `docs/architecture.md`; integrating the
+test-period data on the server and running the test (API key included) in `docs/server_data_integration.md`;
 `prepare_beijing_data.py survival-table` builds the summary table from the outputs.
 
 ## Layout
@@ -125,7 +127,8 @@ python prepare_beijing_data.py survival-table --run-dir outputs/grid/test_run --
 - `evaluate-grid` runs hypothesis A on the calibration events.
 - `evaluate-mechanisms` runs the semi-synthetic mechanism test with the LLM agent on the calibration events.
 - `run-test --rehearsal --offline` runs every step of the test run on the calibration events with an
-  offline stand-in for the LLM (no network, no cost).
+  offline stand-in for the LLM (no network, no cost); without `--offline` the rehearsal calls the real LLM on small
+  samples, a cheap check of the key, endpoint and model before the test run.
 - `run-test` is the one-shot test run. Without `--yes` it only prints the test events and the LLM cost
   estimate. It refuses to start with uncommitted changes and refuses to run again once finished; an
   interrupted run resumes, but only with the commit, input hashes, settings and package versions it started
@@ -155,7 +158,8 @@ python -m pytest -q
 
 ## Version control
 
-The repository history was initialised with a single baseline commit.
+`main` is the only branch and the reference version; the server checks out a `main` commit before the test run.
+Pre-registration documents, paper drafts, data and outputs are git-ignored and never committed.
 
 ## Limitations
 

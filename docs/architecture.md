@@ -9,12 +9,12 @@
 | `urban_resilience/application/` | Orchestration, auditing, and batch execution (depends only on `domain/`) | `AgentLoop` (ReAct loop, subagent delegation, `max_depth` guard, parent/child session ids), `StrictEvidenceAuditor` (`1e-6` citation verification, tool budget), `BatchRunner` (threads, resume from stored records, events in time order) |
 | `urban_resilience/adapters/` | External protocol and storage | `JsonLLMModelAdapter` (wire format; a reply without one JSON object becomes an invalid step), `JsonlSessionStore` (redacted JSONL records and transcripts, torn-line tolerant), `area_case_to_context` / `unit_case_to_context` |
 | `urban_resilience/llm/` | LLM provider clients | `EnvironmentConfiguredLLMClient` (OpenAI-compatible HTTP, key from the environment, retries with backoff, `LLMReplyError` for unusable replies), `MockLLMClient`, record/replay clients |
-| `urban_resilience/data/` | Data provider contracts and the local Beijing bundle; public-data converters | `CityDataBundle` (6 providers, contract validators, rainfall product per period), `default_beijing_bundle`, `gridded_precip` (Open-Meteo ECMWF IFS download), `osm_pbf` (OSM extract) |
-| `urban_resilience/grid/` | Domain tools, scientific computation, offline data builds and pre-registered experiments | science: `panel`, `baseline`, `events`, `response`, `targets`, `features`, `evaluation`, `injection`, `measurement`, `survival`, `redistribution`; builds: `build`, `expanded`, `od`, `cells`, `crs`, `static_features`, `osm_features`, `euluc_features`, `text_evidence`; agents: `mechanism_agent`, `agentic`; orchestration: `test_run` |
+| `urban_resilience/data/` | Data provider contracts and the local Beijing bundle; public-data converters | `CityDataBundle` (6 providers, contract validators, rainfall product per period), `default_beijing_bundle`, `registry`, `calendar`, `static_features` (reading caches), `text_evidence` (ledgers), `gridded_precip` (Open-Meteo ECMWF IFS download), `osm_pbf` (OSM extract) |
+| `urban_resilience/grid/` | Domain tools, scientific computation, offline data builds and pre-registered experiments | science: `panel`, `baseline`, `events`, `response`, `targets`, `features`, `evaluation`, `injection`, `measurement`, `survival`, `redistribution`; builds: `build`, `expanded`, `od`, `static_features`, `osm_features`, `euluc_features` (`cells`, `crs`, `text_evidence` re-export moved code); agents: `mechanism_agent`, `agentic`; orchestration: `test_run` |
 | `urban_resilience/config.py`, `fileio.py` | Project paths; atomic file writes | `ProjectPaths`, `atomic_path`, `write_text_atomic` |
 | `prepare_beijing_data.py` | Command line for every step (downloads, builds, evaluation, test run, post-run analyses) | |
 
-Dependency boundaries of `domain/` and `application/` are enforced by AST checks in
+Dependency boundaries of `domain/`, `application/`, `core/` and `data/` are enforced by AST checks in
 `tests/test_agent_architecture.py`.
 
 ### Dependency direction

@@ -1,7 +1,9 @@
-# 服务器数据适配指南（给负责服务器的 Agent）
+# 服务器数据适配与测试运行指南（给负责服务器的 Agent）
 
-本文告诉你如何把 2026 年测试期数据接入当前代码，并在**不改代码**的前提下自检，直到可以开始正式测试运行
-（`run-test --yes`）。正式测试运行由研究负责人决定何时启动，**你不要启动它**。
+工作分两个阶段，**第二阶段必须等研究负责人明确批准后才能开始**：
+
+- **第一阶段：数据适配**（第 0–8 节）。把 2026 年测试期数据接入当前代码，在**不改代码**的前提下自检，然后提交报告。
+- **第二阶段：配置 API Key 并正式运行测试**（第 9 节）。正式测试运行只能跑一次。
 
 本地仓库是唯一的参考版本。所有代码修改都在本地完成；服务器只检出本地提交，不在服务器上改代码。
 
@@ -15,10 +17,10 @@
 3. **原始数据不离开服务器**。高德原始数据、`outputs/`、`data/beijing_sources/text/`、降水 `.npz` 都被 git 忽略，不要
    提交，也不要上传到任何地方。可以提交的只有：`data/beijing_sources/grid_events.json`（事件注册表）；如果节假日确需
    补充，还有 `data/beijing_sources/holiday_calendar.json`。
-4. **不碰 LLM 密钥**。数据适配用不到 `URBAN_LLM_API_KEY`，不要设置它，也不要把任何密钥写进文件。
+4. **第一阶段不碰 LLM 密钥**。数据适配用不到 `URBAN_LLM_API_KEY`。任何阶段都不要把密钥写进文件、脚本、日志或报告。
 5. **改写 `outputs/grid/` 之前先备份**（见第 4 节）。2026 年不含 LLM 的测试结果已经算过一次，任何差异都要报告，不能
    悄悄覆盖。
-6. **不运行 `run-test --yes`**。不加 `--yes` 的 `run-test` 只打印测试事件和成本估算，可以用来自检。
+6. **第一阶段不运行 `run-test --yes`**。不加 `--yes` 的 `run-test` 只打印测试事件和成本估算，可以用来自检。
 
 ---
 
@@ -123,7 +125,7 @@ python -m pytest -q                           # 必须全部通过
 ### 步骤 0：盘点现状并备份（先报告，再动手）
 
 ```bash
-cp -r outputs/grid outputs_grid_backup_$(date +%Y%m%d)   # 改写任何 outputs/ 之前先备份
+mkdir -p ../urban_agent_backup && cp -r outputs/grid ../urban_agent_backup/outputs_grid   # 备份放在仓库外，名字不带日期
 python - <<'EOF'
 import json
 from urban_resilience.data import default_beijing_bundle
@@ -249,7 +251,7 @@ python prepare_beijing_data.py run-test
    ```python
    import numpy as np
    from urban_resilience.core.panel import GridPanel
-   old = GridPanel.load("outputs_grid_backup_<日期>/inflow_1000m"); new = GridPanel.load("outputs/grid/inflow_1000m")
+   old = GridPanel.load("../urban_agent_backup/outputs_grid/inflow_1000m"); new = GridPanel.load("outputs/grid/inflow_1000m")
    n = len(old.timestamps)
    assert new.timestamps[0] == old.timestamps[0] and list(new.unit_ids) == list(old.unit_ids)
    assert np.array_equal(np.asarray(new.values[:n]), np.asarray(old.values), equal_nan=True)
@@ -291,3 +293,89 @@ python prepare_beijing_data.py run-test
 | `units have no coordinates in the panel's cell table` | 目标表里的单元不在面板格子表中 | 面板和目标表不是同一套单元，需要重建 |
 | `needs a crs column` / `unknown system` | 灾情台账缺坐标系，或坐标系不认识 | 补上 `crs` 列 |
 | `Static feature caches [...] are missing` | 静态缓存还没建 | 先运行步骤 5 |
+
+---
+
+## 9. 第二阶段：配置 API Key 并正式运行测试
+
+### 9.1 开始前必须满足的条件（缺一项都不要开始）
+
+1. 研究负责人已审阅第一阶段的报告，并**明确批准**开始正式测试运行。
+2. 预注册 addendum 已由研究负责人并入预注册文档（这一步在本地完成，你只需要确认得到了答复）。
+3. 第一阶段提交的注册表改动已在本地审核并合并进 `main`。服务器检出的是这个 `main` 提交，并且
+   `git status --porcelain --untracked-files=no` 为空。
+4. 第 5 节的自检脚本在这个提交上再跑一遍，仍然全部通过。
+
+### 9.2 配置 API Key（只放在当前 shell 的环境变量里）
+
+密钥由研究负责人提供。**不要写进任何文件**（包括 `.env`、脚本和日志），不要回显，也不要出现在报告里。
+
+```bash
+read -rs URBAN_LLM_API_KEY && export URBAN_LLM_API_KEY      # 输入时不显示，也不会进 shell 历史
+export URBAN_LLM_BASE_URL=<研究负责人给的 OpenAI 兼容地址，例如 https://api.deepseek.com>
+export URBAN_LLM_MODEL=<研究负责人给的模型名，例如 deepseek-chat>
+```
+
+三个变量都必须显式设置：不设 `URBAN_LLM_BASE_URL` 时，客户端默认连 OpenAI，和默认模型名对不上。`manifest.json`
+会记录模型名和服务地址的主机名，但不会记录密钥。**续跑时这两项必须和启动时完全相同**，否则续跑会被拒绝。
+
+用 `tmux`（或 `screen`）开一个会话，在里面完成后面所有步骤。正式运行要跑很长时间，断开 SSH 不能中断它；而且密钥
+只存在于这个会话的环境里。
+
+### 9.3 先用真实 LLM 做一次小规模演练
+
+```bash
+python prepare_beijing_data.py run-test --rehearsal
+```
+
+这一步在校准事件上用很小的样本调用真实 LLM，花费很少，用来确认密钥、地址和模型都正常。检查最新的
+`outputs/grid/rehearsal/<时间>/manifest.json`：
+- `status` 为 `finished`，`unresolved_errors` 为空；
+- `served_models` 是预期的模型；
+- `hard_cases/report.json` 里的 `llm_rejections_by_type` 中，`unparseable_reply` 只占很小比例。
+
+任何一项不对，就停下来报告，不要开始正式运行。
+
+### 9.4 预演，确认事件和成本
+
+```bash
+python prepare_beijing_data.py run-test
+```
+
+把打印出的测试事件和 LLM 成本估算报告给研究负责人。只有在负责人确认这一结果之后，才进入下一步。
+
+### 9.5 正式运行（只运行一次）
+
+```bash
+python prepare_beijing_data.py run-test --yes 2>&1 | tee ../urban_agent_backup/run_test.log
+```
+
+- **不要**加 `--per-stratum` 或 `--areas`：正式运行只接受预注册的样本量，加了会被拒绝。
+- **中断了**（断网、断电、Ctrl-C）：在同一个提交、同样的环境变量下，重新运行同一条命令即可从断点续跑。代码、输入、
+  设置或包版本只要有一处变化，续跑都会被拒绝，并列出哪里不同。
+- **结束时如果报告还有 LLM 案例没有答案**（`unresolved_errors`），说明这些案例在客户端重试后仍然失败：稍后再运行
+  同一条命令重试即可。只有研究负责人明确同意后，才能加 `--accept-errors` 结束运行；结束后这些案例按 LLM 失败计分。
+- 运行成功结束后，`manifest.json` 的 `status` 为 `finished`，之后**不能再运行**。
+
+### 9.6 运行后的分析（不需要 LLM）
+
+```bash
+python prepare_beijing_data.py measure
+python prepare_beijing_data.py survival-table --run-dir outputs/grid/test_run --measurement outputs/grid/measurement/test
+```
+
+### 9.7 第二阶段的报告
+
+```
+代码版本：<git rev-parse HEAD>
+manifest：status、started_at、finished_at、resumed_at、unresolved_errors、accepted_unresolved_errors（若有）
+served_models：<原样粘贴>
+token 用量：e3/report.json 中各 runs 的 tokens 合计，与 manifest 的 estimate 对比
+results.json：原样粘贴
+生存表：survival-table 的完整输出
+异常：中断次数、续跑次数、任何报错
+```
+
+`outputs/` 下的所有结果都留在服务器上，**不要提交，也不要上传**。运行结束后，提醒研究负责人轮换（作废）这次使用的
+API 密钥，然后执行 `unset URBAN_LLM_API_KEY` 并关闭 tmux 会话。
+
