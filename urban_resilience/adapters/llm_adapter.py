@@ -12,6 +12,9 @@ from urban_resilience.domain import (
     FinalResponse,
     ToolCallRequest,
 )
+from urban_resilience.llm.client import LLMReplyError
+
+UNPARSEABLE_PREFIX = "unparseable reply"
 
 
 class JsonLLMModelAdapter:
@@ -71,6 +74,16 @@ class JsonLLMModelAdapter:
         return AgentStep(kind="invalid", raw=reply, error=f"unknown action {action!r}")
 
     def next_step(self, conversation: Conversation, context: AgentContext) -> AgentStep:
+        """The model's next step. A reply without a usable JSON object is the model's failure: it comes back as an
+        invalid step (``AgentLoop`` rejects it as ``unparseable_reply``), with the raw text kept for the trace.
+        Transport and provider errors propagate, so that the batch runner records and retries them."""
         del context  # wire request is already encoded in conversation messages
-        reply = self.client.complete_json(self.to_wire_messages(conversation))
+        try:
+            reply = self.client.complete_json(self.to_wire_messages(conversation))
+        except LLMReplyError as exc:
+            return AgentStep(
+                kind="invalid",
+                raw={"unparseable_reply": exc.content[:4000]},
+                error=f"{UNPARSEABLE_PREFIX}: {exc}"[:500],
+            )
         return self.parse_reply(reply)

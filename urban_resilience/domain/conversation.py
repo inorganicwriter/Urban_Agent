@@ -71,3 +71,13 @@ class Conversation:
 
     def append(self, role: Role, content: str, **metadata: Any) -> None:
         self.messages.append(Message(role=role, content=content, metadata=metadata))
+
+    def to_record(self) -> Dict[str, Any]:
+        """Plain-JSON transcript record (session ids, depth and the exchange), as stored next to run records."""
+        return {
+            "session_id": self.session_id,
+            "parent_session_id": self.parent_session_id,
+            "depth": self.depth,
+            "rejection": self.rejection_reason,
+            "messages": [{"role": m.role, "content": m.content} for m in self.messages],
+        }

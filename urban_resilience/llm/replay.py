@@ -10,11 +10,16 @@ from collections import deque
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 from pathlib import Path
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
 from urban_resilience.llm.client import LLMClient, MockLLMClient
+
+logger = logging.getLogger(__name__)
+_APPEND_LOCK = threading.Lock()
 
 
 def compute_request_hash(
@@ -68,9 +73,10 @@ class CachingLLMClient:
         model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: int = 2048,
-        timeout: float = 30.0,
+        timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Delegates completion to underlying client and records the pair."""
+        """Delegates completion to underlying client and records the pair. ``timeout`` None keeps the underlying
+        client's own default (120 s for ``EnvironmentConfiguredLLMClient``)."""
         resp = self.underlying_client.complete_json(
             messages=messages,
             schema=schema,
@@ -95,8 +101,11 @@ class CachingLLMClient:
         }
 
         if self.cache_file_path:
-            with open(self.cache_file_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            from urban_resilience.adapters.jsonl_store import append_lines, redact_secrets
+
+            line = redact_secrets(json.dumps(record, ensure_ascii=False))
+            with _APPEND_LOCK:  # batch runs record from several threads into one file
+                append_lines(self.cache_file_path, [line])
             self.recorded_count += 1
 
         return resp
@@ -143,7 +152,13 @@ class ReplayLLMClient:
                 line = line.strip()
                 if not line:
                     continue
-                record = json.loads(line)
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:  # a line torn by an interrupted recording: that call is simply missing
+                    logger.warning("%s: skipping an unreadable line", self.replay_file_path)
+                    continue
+                if not isinstance(record, dict) or "response" not in record:
+                    continue
                 req_hash = record.get("request_hash")
                 if not req_hash and "messages" in record:
                     req_hash = compute_request_hash(
@@ -163,7 +178,7 @@ class ReplayLLMClient:
         model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: int = 2048,
-        timeout: float = 30.0,
+        timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Retrieves matching pre-recorded response without making any network calls."""
         req_hash = compute_request_hash(messages, schema, model, temperature)

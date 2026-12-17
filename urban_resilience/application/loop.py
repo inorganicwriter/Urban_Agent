@@ -37,6 +37,7 @@ class LoopConfig:
     invalid_tool_reason: str = "no_valid_final"
     budget_exhausted_reason: str = "no_valid_final"
     malformed_evidence_reason: str = "citation_mismatch"
+    unparseable_reply_reason: str = "unparseable_reply"  # the model replied, but not with one JSON object
 
 
 @dataclass
@@ -58,6 +59,14 @@ class LoopResult:
     def duplicate_tool_calls(self) -> int:
         names = [r.tool_name for r in self.tool_records]
         return len(names) - len(set(names))
+
+    def subagent_transcripts(self) -> List[Dict[str, Any]]:
+        """Transcript records of every delegated subagent session, depth first (empty without subagents)."""
+        out: List[Dict[str, Any]] = []
+        for child in self.child_results:
+            out.append(child.conversation.to_record())
+            out.extend(child.subagent_transcripts())
+        return out
 
 
 class AgentLoop:
@@ -195,6 +204,8 @@ class AgentLoop:
                 return self._reject(conv, history, children, self.config.malformed_evidence_reason, [step.error])
             if step.error and step.error.startswith("final missing string field"):
                 return self._reject(conv, history, children, self.config.unknown_decision_reason, [step.error])
+            if step.error and step.error.startswith("unparseable reply"):
+                return self._reject(conv, history, children, self.config.unparseable_reply_reason, [step.error])
             return self._reject(conv, history, children, "no_valid_final", [step.error or "invalid agent step"])
 
         return self._reject(conv, history, children, "no_valid_final", ["max turns exceeded without final response"])

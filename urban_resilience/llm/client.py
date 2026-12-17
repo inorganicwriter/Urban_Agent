@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 from collections import deque
+import http.client
 import json
 import logging
 import os
@@ -14,9 +15,27 @@ import urllib.request
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_TIMEOUT_S = 120.0  # per request; long tool-calling conversations can take well over 30 s to answer
+DEFAULT_MAX_ATTEMPTS = 5
+RETRY_STATUS = (408, 409, 425, 429, 500, 502, 503, 504)
+MAX_BACKOFF_S = 60.0
+
+
+class LLMReplyError(ValueError):
+    """The provider answered, but the reply holds no usable JSON object (empty, not JSON, or several decisions).
+
+    This is the model's failure, not a transport error: agent loops record it as a rejected step
+    (``unparseable_reply``) and score it like any other invalid answer, instead of retrying or dropping the case.
+    ``content`` keeps the raw reply text for the trace.
+    """
+
+    def __init__(self, message: str, content: str = ""):
+        super().__init__(message)
+        self.content = content
+
 
 def parse_json_object(content: str) -> Dict[str, Any]:
-    """Extracts one JSON object while rejecting multiple decisions or non-object output."""
+    """Extracts one JSON object while rejecting multiple decisions or non-object output (``LLMReplyError``)."""
     text = content.strip()
     if text.startswith("```"):
         first_newline = text.find("\n")
@@ -48,12 +67,12 @@ def parse_json_object(content: str) -> Dict[str, Any]:
             result, end = json.JSONDecoder().raw_decode(text[start:])
             trailing = text[start + end :].strip()
             if "{" in trailing:
-                raise ValueError("Multiple JSON objects in one LLM decision are not allowed")
+                raise LLMReplyError("Multiple JSON objects in one LLM decision are not allowed", content)
             if isinstance(result, dict):
                 return result
         except json.JSONDecodeError:
             pass
-    raise ValueError(f"Failed to parse LLM completion content as JSON: {content}")
+    raise LLMReplyError(f"Failed to parse LLM completion content as JSON: {content}", content)
 
 
 @runtime_checkable
@@ -67,116 +86,25 @@ class LLMClient(Protocol):
         model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: int = 2048,
-        timeout: float = 30.0,
+        timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Sends chat messages to an LLM provider and returns a structured JSON dictionary."""
         ...
 
 
 def default_mock_generator(messages: List[Dict[str, str]], schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Provides a safe, domain-aware default mock response for ReAct subagents and Supervisor review."""
-    user_msg = messages[-1].get("content", "") if messages else ""
-    system_content = messages[0].get("content", "").lower() if messages else ""
-
-    if "review:" in user_msg.lower():
-        return {
-            "action": "stop",
-            "reasoning": "Evidence collection complete; no further delegation needed.",
-            "tasks": [],
-        }
-
-    user_msg_lower = user_msg.lower()
-    is_follow_up = (
-        "targeted follow-up" in user_msg_lower
-        or "follow_up_source" in user_msg_lower
-        or "targeted inquiry" in user_msg_lower
-        or "query_refined_evidence" in user_msg_lower
-        or "refined source" in user_msg_lower
-    )
-
-    if is_follow_up:
-        tool_calls_count = sum(
-            1
-            for m in messages
-            if m.get("role") == "assistant" and ("call tool" in m.get("content", "").lower() or m.get("tool_calls"))
-        )
-        if tool_calls_count == 0:
-            import re
-
-            m = re.search(r"region '([^']+)'", user_msg)
-            t_region = m.group(1) if m else "SZ_FT_CBD"
-            first_line = messages[0].get("content", "").splitlines()[0].lower() if messages else ""
-            target_domain = "temporal"
-            matched = False
-            for d in ["temporal", "flexibility", "predictability", "spatial", "functional"]:
-                if d in first_line:
-                    target_domain = d
-                    matched = True
-                    break
-            if not matched:
-                for d in ["temporal", "flexibility", "predictability", "spatial", "functional"]:
-                    if d in system_content:
-                        target_domain = d
-                        break
-            return {
-                "action": "call_tool",
-                "reasoning": "Calling query_refined_evidence for targeted follow-up secondary window inquiry",
-                "tool_call": {
-                    "call_id": "c1",
-                    "tool": "query_refined_evidence",
-                    "args": {"region_id": t_region, "domain": target_domain},
-                },
-            }
-        else:
-            return {
-                "action": "final",
-                "reasoning": f"Refined follow-up analysis complete after {tool_calls_count} tool observation(s)",
-                "feature_report": None,
-            }
-
-    # Domain-specific canonical tool execution chains
-    domain_tools_map = {
-        "temporal": ["compute_hourly_entropy", "compute_peak_concentration"],
-        "flexibility": ["compute_peak_shift_elasticity", "compute_offpeak_adaptation"],
-        "predictability": ["compute_autocorr_lags", "compute_rhythm_regularity"],
-        "spatial": ["compute_destination_diversity", "compute_network_route_redundancy"],
-        "functional": ["compute_poi_diversity_metrics", "compute_land_use_balance"],
-    }
-
-    target_tools = ["compute_hourly_entropy", "compute_peak_concentration"]
-    first_line = messages[0].get("content", "").splitlines()[0].lower() if messages else ""
-    matched = False
-    for d_name, d_tools in domain_tools_map.items():
-        if d_name in first_line:
-            target_tools = d_tools
-            matched = True
-            break
-    if not matched:
-        for d_name, d_tools in domain_tools_map.items():
-            if d_name in system_content:
-                target_tools = d_tools
-                break
-
-    # Count how many tool calls have already been executed in this conversation
-    tool_calls_count = sum(
-        1
-        for m in messages
-        if m.get("role") == "assistant" and ("call tool" in m.get("content", "").lower() or m.get("tool_calls"))
-    )
-
-    if tool_calls_count < len(target_tools):
-        next_tool = target_tools[tool_calls_count]
-        call_id = f"c{tool_calls_count + 1}"
-        return {
-            "action": "call_tool",
-            "reasoning": f"Calling domain tool {next_tool} (step {tool_calls_count + 1}/{len(target_tools)})",
-            "tool_call": {"call_id": call_id, "tool": next_tool, "args": {}},
-        }
-
+    """Offline fallback reply in the current agent protocol (``JsonLLMModelAdapter``): a final answer that withholds
+    judgement. It needs no tool call and no evidence, so it is valid in both agent loops -- ``mechanism`` is
+    ``unidentifiable`` (mechanism diagnosis) and ``decision`` is ``keep`` (H-B hard cases: base prediction kept).
+    For offline plumbing only; it never stands in for a model in a scored run."""
+    del messages, schema
     return {
         "action": "final",
-        "reasoning": f"Domain analysis completed after {tool_calls_count} tool observation(s)",
-        "feature_report": None,
+        "mechanism": "unidentifiable",
+        "decision": "keep",
+        "confidence": "low",
+        "evidence": [],
+        "rationale": "offline mock reply: no judgement",
     }
 
 
@@ -235,7 +163,7 @@ class MockLLMClient:
         model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: int = 2048,
-        timeout: float = 30.0,
+        timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Returns the next scripted or generated response dictionary."""
         start_time = time.perf_counter()
@@ -270,7 +198,7 @@ class MockLLMClient:
             try:
                 result = json.loads(raw)
             except json.JSONDecodeError as exc:
-                raise ValueError(f"MockLLMClient produced invalid JSON string: {exc}") from exc
+                raise LLMReplyError(f"MockLLMClient produced invalid JSON string: {exc}", raw) from exc
         elif isinstance(raw, dict):
             result = dict(raw)
         else:
@@ -298,11 +226,15 @@ class EnvironmentConfiguredLLMClient:
         base_url_env_var: str = "URBAN_LLM_BASE_URL",
         model_env_var: str = "URBAN_LLM_MODEL",
         default_model: str = "gpt-4o-mini",
+        timeout: float = DEFAULT_TIMEOUT_S,
+        max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     ):
         self.api_key_env_var = api_key_env_var
         self.base_url_env_var = base_url_env_var
         self.model_env_var = model_env_var
         self.default_model = default_model
+        self.timeout = timeout
+        self.max_attempts = max(1, max_attempts)
 
         self.token_usage: Dict[str, int] = {
             "prompt_tokens": 0,
@@ -342,10 +274,17 @@ class EnvironmentConfiguredLLMClient:
         model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: int = 2048,
-        timeout: float = 30.0,
+        timeout: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Issues an HTTP POST request to an OpenAI-compatible /chat/completions endpoint."""
+        """Issues an HTTP POST request to an OpenAI-compatible /chat/completions endpoint.
+
+        Transient failures are retried with exponential backoff (``max_attempts`` in all): HTTP 408/409/425/429/5xx,
+        connection errors, resets, read timeouts and truncated responses. Other HTTP errors are raised at once.
+        ``timeout`` defaults to the client's ``timeout``. A reply without a usable JSON object raises ``LLMReplyError``
+        (the model's failure); every other exception is a transport or provider failure.
+        """
         start_time = time.perf_counter()
+        timeout = self.timeout if timeout is None else timeout
         target_model = model or self.default_model_name
         url = f"{self.base_url}/chat/completions"
 
@@ -375,22 +314,32 @@ class EnvironmentConfiguredLLMClient:
         )
 
         last_error: Optional[RuntimeError] = None
-        for attempt in range(3):
+        for attempt in range(self.max_attempts):
+            wait = min(MAX_BACKOFF_S, 2.0**attempt)
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
                     raw_body = resp.read().decode("utf-8")
                 break
             except urllib.error.HTTPError as exc:
                 err_body = exc.read().decode("utf-8", errors="replace")
-                if exc.code not in (429, 500, 502, 503, 504):
+                if exc.code not in RETRY_STATUS:
                     raise RuntimeError(f"LLM HTTP Error {exc.code}: {err_body}") from exc
                 last_error = RuntimeError(f"LLM HTTP Error {exc.code}: {err_body}")
+                retry_after = exc.headers.get("Retry-After") if exc.headers is not None else None
+                try:
+                    if retry_after:
+                        wait = min(MAX_BACKOFF_S, max(wait, float(retry_after)))
+                except ValueError:  # an HTTP date rather than seconds: keep the backoff
+                    pass
             except urllib.error.URLError as exc:
                 last_error = RuntimeError(f"LLM Connection Error: {exc.reason}")
-            if attempt < 2:
-                time.sleep(2**attempt)
+            except (TimeoutError, ConnectionError, http.client.HTTPException) as exc:
+                # read timeouts, resets and truncated bodies surface outside URLError
+                last_error = RuntimeError(f"LLM Connection Error: {type(exc).__name__}: {exc}")
+            if attempt < self.max_attempts - 1:
+                time.sleep(wait)
         else:
-            raise last_error or RuntimeError("LLM request failed after 3 attempts")
+            raise last_error or RuntimeError(f"LLM request failed after {self.max_attempts} attempts")
 
         elapsed = time.perf_counter() - start_time
         self.total_latency_seconds += elapsed
@@ -409,7 +358,9 @@ class EnvironmentConfiguredLLMClient:
         if not choices:
             raise RuntimeError(f"LLM response contained no choices: {raw_body}")
 
-        content_str = choices[0].get("message", {}).get("content", "{}")
+        content_str = (choices[0].get("message") or {}).get("content")
+        if not isinstance(content_str, str) or not content_str.strip():
+            raise LLMReplyError(f"LLM reply has no text content (finish_reason={choices[0].get('finish_reason')!r})")
         try:
             return parse_json_object(content_str)
         except ValueError:
